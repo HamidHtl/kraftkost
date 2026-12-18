@@ -95,7 +95,11 @@ export function defaultAmount(f: Food): { amount: number; unit: AmountUnit } {
 }
 
 export function portionName(f: Food) {
-  if (f.portionLabel) return f.portionLabel.replace(/^1\s+/, '');
+  if (f.portionLabel) {
+    // "1 Stück" -> "Stück"; "2 Stück", "1 × 0,4 l", "1/2 Hendl" -> "Portion"
+    const m = f.portionLabel.match(/^1\s+(?!×)(.+)$/);
+    return m ? m[1] : 'Portion';
+  }
   return f.ref === 'Portion' ? 'Portion' : 'Stück';
 }
 

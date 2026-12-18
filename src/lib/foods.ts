@@ -11,25 +11,90 @@ export function ensureFoodDb() {
   return loading;
 }
 
+interface CompactFood {
+  id: string;
+  n: string;
+  c: string;
+  b?: string;
+  st?: Food['store'];
+  r?: Food['ref'];
+  rg?: number;
+  pg?: number;
+  pl?: string;
+  k: number;
+  p?: number;
+  ch?: number;
+  su?: number;
+  f?: number;
+  sf?: number;
+  fi?: number;
+  sa?: number;
+  s: number;
+  u?: string;
+  a?: 1;
+  fv?: 1;
+  bc?: string;
+  al?: string[];
+  no?: string;
+}
+interface FoodFile {
+  version: string;
+  generated: string;
+  sources: { name: string; url: string; fetched: string }[];
+  foods: CompactFood[];
+}
+
+function expand(c: CompactFood, sources: FoodFile['sources']): Food {
+  const src = sources[c.s] ?? { name: 'unbekannt', url: '', fetched: '' };
+  return {
+    id: c.id,
+    name: c.n,
+    category: c.c,
+    brand: c.b,
+    store: c.st,
+    ref: c.r ?? '100g',
+    refG: c.rg ?? (c.r === 'Stück' || c.r === 'Portion' ? undefined : 100),
+    portionG: c.pg,
+    portionLabel: c.pl,
+    kcal: c.k,
+    protein: c.p ?? null,
+    carbs: c.ch ?? null,
+    sugar: c.su ?? null,
+    fat: c.f ?? null,
+    satFat: c.sf ?? null,
+    fiber: c.fi ?? null,
+    salt: c.sa ?? null,
+    source: src.name,
+    sourceUrl: c.u ?? src.url,
+    fetched: src.fetched,
+    approx: !!c.a,
+    fav: c.fv ? 1 : undefined,
+    barcode: c.bc,
+    aliases: c.al,
+    note: c.no
+  };
+}
+
 async function load() {
   const current = (await db.kv.get('foodDbVersion'))?.value as string | undefined;
-  let data: { version: string; foods: Food[] };
+  let file: FoodFile;
   try {
     const res = await fetch(import.meta.env.BASE_URL + 'data/foods.json', { cache: 'no-cache' });
     if (!res.ok) throw new Error('HTTP ' + res.status);
-    data = await res.json();
+    file = await res.json();
   } catch (e) {
     // Offline und noch nie geladen? Dann später nochmal versuchen.
     if (!current) throw new Error('noch nicht geladen – bitte einmal mit Internet öffnen');
     return;
   }
-  if (data.version === current) return;
+  if (file.version === current) return;
+  const data = { foods: file.foods.map((c) => expand(c, file.sources)) };
   await db.transaction('rw', db.foods, db.kv, async () => {
     const ids = new Set(data.foods.map((f) => f.id));
     const old = await db.foods.filter((f) => !f.custom && !ids.has(f.id)).primaryKeys();
     await db.foods.bulkDelete(old);
     await db.foods.bulkPut(data.foods);
-    await db.kv.put({ key: 'foodDbVersion', value: data.version });
+    await db.kv.put({ key: 'foodDbVersion', value: file.version });
   });
   index = null;
   listeners.forEach((l) => l());
@@ -211,7 +276,9 @@ export function search(idx: Indexed[], query: string, opt: SearchOptions = {}): 
     if (qTokens.length && nameN.startsWith(qTokens[0])) s += 3;
     s += opt.boost?.get(it.food.id) ?? 0;
     s -= nameN.length / 60; // kürzere Namen zuerst
-    if (it.food.custom) s += 1;
+    if (it.food.custom) s += 3;
+    if (it.food.fav) s += 2.5;
+    else if (it.food.id.startsWith('bls-')) s -= 1; // allgemeine BLS-Einträge nach Markenprodukten
     scored.push({ f: it.food, s });
   }
   scored.sort((a, b) => b.s - a.s);

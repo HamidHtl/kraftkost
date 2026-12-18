@@ -27,6 +27,8 @@ export interface Food {
   barcode?: string;
   custom?: 1; // selbst angelegt (1 statt true, damit IndexedDB es indizieren kann)
   aliases?: string[]; // Suchbegriffe
+  fav?: 1; // häufiges Lebensmittel -> in der Suche weiter oben
+  note?: string; // Herleitung (z. B. Rezept, BLS-Bezeichnung)
 }
 
 export type Meal = 'breakfast' | 'lunch' | 'dinner' | 'snacks';
