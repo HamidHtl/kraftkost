@@ -36,6 +36,7 @@ export default function Goals() {
   const [s, save] = useSettings();
   const toast = useToast();
   const fileRef = useRef<HTMLInputElement>(null);
+  const switched = useRef(false);
   const [importFile, setImportFile] = useState<File | null>(null);
   const lastBackup = useLiveQuery(() => db.kv.get('lastBackup'), []);
   const persisted = useLiveQuery(async () => (navigator.storage?.persisted ? navigator.storage.persisted() : false), []);
@@ -54,12 +55,14 @@ export default function Goals() {
     // Wasser ändert die Berechnung nicht – alle anderen Werte schalten auf "Selbst festlegen"
     if (key !== 'water' && s.mode === 'auto') {
       next.mode = 'manual';
-      toast('Auf „Selbst festlegen“ umgestellt');
+      if (!switched.current) toast('Auf „Selbst festlegen“ umgestellt');
+      switched.current = true;
     }
     save(next);
   };
 
   const setMode = (mode: 'auto' | 'manual') => {
+    switched.current = false;
     const next: Settings = { ...s, mode };
     if (mode === 'auto') next.goals = autoGoals(s.profile, s.goals.water);
     save(next);

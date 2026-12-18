@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db';
 import { useSettings } from '../lib/useSettings';
@@ -38,14 +38,23 @@ export default function Training() {
   const [showHistory, setShowHistory] = useState(false);
   const [detail, setDetail] = useState<Workout | null>(null);
 
+  const choiceRef = useRef<Choice | null>(null);
+  const [, setVersion] = useState(0);
+
   if (!stored || !settings) return <div className="screen" />;
-  const { choice, open } = stored;
+  const { open } = stored;
+  if (!choiceRef.current) choiceRef.current = stored.choice;
+  const choice = choiceRef.current;
   const plan = stored.plan && stored.plan.date === isoDate() ? stored.plan.plan : null;
   const current = view ?? (plan ? 'plan' : 'choose');
 
-  const set = (patch: Partial<Choice>) => db.kv.put({ key: 'trainChoice', value: { ...choice, ...patch } });
+  const set = (patch: Partial<Choice>) => {
+    choiceRef.current = { ...choiceRef.current!, ...patch };
+    setVersion((v) => v + 1);
+    db.kv.put({ key: 'trainChoice', value: choiceRef.current });
+  };
   const savePlan = (p: Plan) => db.kv.put({ key: 'plan', value: { date: isoDate(), plan: p } });
-  const input = (): PlanInput => ({ ...choice, trainGoal: settings.trainGoal, level: settings.level });
+  const input = (): PlanInput => ({ ...choiceRef.current!, trainGoal: settings.trainGoal, level: settings.level });
 
   const create = async () => {
     const p = generatePlan(input());
@@ -57,7 +66,7 @@ export default function Training() {
 
   const togglePart = (p: BodyPart) => {
     if (p === 'full') return set({ parts: ['full'] });
-    const without = choice.parts.filter((x) => x !== 'full');
+    const without = choiceRef.current!.parts.filter((x) => x !== 'full');
     const next = without.includes(p) ? without.filter((x) => x !== p) : [...without, p];
     set({ parts: next.length ? next : ['full'] });
   };
@@ -129,7 +138,10 @@ export default function Training() {
             warn
             options={JOINTS}
             selected={choice.spare}
-            onToggle={(j) => set({ spare: choice.spare.includes(j) ? choice.spare.filter((x) => x !== j) : [...choice.spare, j] })}
+            onToggle={(j) => {
+              const cur = choiceRef.current!.spare;
+              set({ spare: cur.includes(j) ? cur.filter((x) => x !== j) : [...cur, j] });
+            }}
           />
           <p className="muted small" style={{ margin: '8px 4px 0' }}>
             Gewählte Bereiche werden im Plan nicht belastet.

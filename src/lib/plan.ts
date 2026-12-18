@@ -182,6 +182,30 @@ function classic(plan: Plan, inp: PlanInput, pool: Exercise[], targets: BodyPart
     }
     if (!added) break;
   }
+  // Zu wenig für die gewählte Dauer? Erst Übungen ergänzen, die das Ziel mittrainieren, dann Sätze.
+  const goal = budget * 0.85;
+  const have = new Set(picked.map((x) => x.e.id));
+  const helpers = pool
+    .filter((e) => !have.has(e.id) && !e.boxing && e.secondary.some((p) => targets.includes(p)))
+    .map((e) => ({ e, r: rank(e, inp) }))
+    .sort((a, b) => a.r - b.r);
+  for (const { e } of helpers) {
+    if (used >= goal || picked.length >= 6) break;
+    const it = scheme(e, inp);
+    picked.push({ e, it });
+    used += itemMinutes(it);
+  }
+  for (let extra = true; extra && used < goal; ) {
+    extra = false;
+    for (const x of picked) {
+      if (used >= goal || x.it.sets >= 5) continue;
+      used -= itemMinutes(x.it);
+      x.it = { ...x.it, sets: x.it.sets + 1 };
+      used += itemMinutes(x.it);
+      extra = true;
+    }
+  }
+
   // Große Verbundübungen zuerst, Bauch zum Schluss
   const weight = (e: Exercise) => (e.target === 'abs' ? 100 : 0) + (e.compound ? 0 : 50) + ORDER.indexOf(e.target);
   plan.items = picked.sort((a, b) => weight(a.e) - weight(b.e)).map((x) => x.it);

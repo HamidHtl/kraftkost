@@ -25,9 +25,18 @@ export default function WorkoutScreen({ id, onClose }: { id: number; onClose: ()
     (async () => {
       const row = await db.workouts.get(id);
       if (!row) return onClose();
-      const rows = await db.lastSets.bulkGet(row.plan.items.map((i) => i.exerciseId));
+      const others = (await db.workouts.orderBy('startedAt').reverse().toArray()).filter((o) => o.id !== id);
       const map: typeof last = {};
-      rows.forEach((r) => r && r.date !== 'w' + id && (map[r.exerciseId] = r));
+      for (const { exerciseId } of row.plan.items) {
+        for (const o of others) {
+          const i = o.plan.items.findIndex((x) => x.exerciseId === exerciseId);
+          const sets = i < 0 ? [] : o.logs[i].filter((s) => s.done);
+          if (sets.length) {
+            map[exerciseId] = { date: o.date, sets };
+            break;
+          }
+        }
+      }
       setLast(map);
       wRef.current = row;
       setW(row);
@@ -92,8 +101,6 @@ export default function WorkoutScreen({ id, onClose }: { id: number; onClose: ()
     wRef.current = next;
     setW(next);
     db.workouts.put(next);
-    const done = logs[i].filter((x) => x.done);
-    if (done.length) db.lastSets.put({ exerciseId: plan.items[i].exerciseId, date: w.date, sets: done });
   };
 
   const toggle = (i: number, s: number) => {
