@@ -2,8 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { db } from '../db';
 import { byId, partLabel } from '../lib/plan';
 import { useBackClose, Sheet } from '../components/UI';
-import { IconBack, IconCheck, IconInfo, IconSkip, IconPlus } from '../components/Icons';
+import { IconBack, IconCheck, IconSkip, IconPlus } from '../components/Icons';
 import type { SetLog, Workout } from '../types';
+import ExerciseDemo from '../components/ExerciseDemo';
+import Thumb from '../components/Thumb';
 
 interface Timer {
   endsAt: number;
@@ -187,8 +189,8 @@ export default function WorkoutScreen({ id, onClose }: { id: number; onClose: ()
           </div>
           {!it.seconds && lastText(it.exerciseId) && <div className="small" style={{ color: 'var(--accent)' }}>{lastText(it.exerciseId)}</div>}
         </div>
-        <button className="icon-btn" aria-label="Anleitung" onClick={() => setHowto(it.exerciseId)}>
-          <IconInfo />
+        <button aria-label="Ausführung ansehen" onClick={() => setHowto(it.exerciseId)}>
+          <Thumb id={it.exerciseId} />
         </button>
       </div>
     );
@@ -279,7 +281,7 @@ export default function WorkoutScreen({ id, onClose }: { id: number; onClose: ()
 
       {howto && (
         <Sheet title={byId.get(howto)?.name} onClose={() => setHowto(null)}>
-          <p style={{ marginTop: 0 }}>{byId.get(howto)?.howto}</p>
+          <ExerciseDemo id={howto} />
           <p className="muted small">Gerät: {byId.get(howto)?.equipment}</p>
         </Sheet>
       )}

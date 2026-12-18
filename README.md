@@ -80,3 +80,4 @@ Berichte: [`scripts/output/quellen.md`](scripts/output/quellen.md) und [`scripts
 - BLS 4.0: Max Rubner-Institut (2025), CC BY 4.0, DOI 10.25826/Data20251217-134202-0
 - Open Food Facts: ODbL
 - McDonald's: Angaben von mcdonalds.at
+- Übungsfotos: [free-exercise-db](https://github.com/yuhonas/free-exercise-db) (Unlicense), neu laden mit `npm run db:images`

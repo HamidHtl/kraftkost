@@ -7,6 +7,8 @@ import { isoDate, longDate } from '../lib/date';
 import { Chips, Seg, Sheet, useToast } from '../components/UI';
 import { IconAlert, IconBack, IconHistory, IconPlay, IconShuffle, IconSwap, IconTrash } from '../components/Icons';
 import WorkoutScreen from './Workout';
+import ExerciseDemo from '../components/ExerciseDemo';
+import Thumb from '../components/Thumb';
 import type { BodyPart, Joint, Plan, Place, Style, Workout } from '../types';
 
 interface Choice {
@@ -214,7 +216,10 @@ export default function Training() {
               const e = byId.get(it.exerciseId);
               if (!e) return null;
               return (
-                <div className="list-row" key={it.exerciseId} style={{ paddingRight: 8 }}>
+                <div className="list-row" key={it.exerciseId} style={{ paddingRight: 8, paddingLeft: 12, gap: 10 }}>
+                  <button onClick={() => setInfo(it.exerciseId)} aria-label={`Ausführung von ${e.name} ansehen`}>
+                    <Thumb id={it.exerciseId} />
+                  </button>
                   <button className="grow" style={{ textAlign: 'left', minHeight: 44 }} onClick={() => setInfo(it.exerciseId)}>
                     <div className="title" style={{ lineHeight: 1.3 }}>
                       {i + 1}. {e.name}
@@ -274,7 +279,7 @@ export default function Training() {
 
       {info && (
         <Sheet title={byId.get(info)?.name} onClose={() => setInfo(null)}>
-          <p style={{ marginTop: 0 }}>{byId.get(info)?.howto}</p>
+          <ExerciseDemo id={info} />
           <p className="muted small">
             Gerät: {byId.get(info)?.equipment}
             {byId.get(info)?.secondary.length ? ` · hilft mit: ${byId.get(info)!.secondary.map(partLabel).join(', ')}` : ''}
