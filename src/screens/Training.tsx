@@ -1,10 +1,334 @@
+import { useState } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { db } from '../db';
+import { useSettings } from '../lib/useSettings';
+import { alternatives, byId, generatePlan, JOINTS, PARTS, partLabel, scheme, type PlanInput } from '../lib/plan';
+import { isoDate, longDate } from '../lib/date';
+import { Chips, Seg, Sheet, useToast } from '../components/UI';
+import { IconAlert, IconBack, IconHistory, IconPlay, IconShuffle, IconSwap, IconTrash } from '../components/Icons';
+import WorkoutScreen from './Workout';
+import type { BodyPart, Joint, Plan, Place, Style, Workout } from '../types';
+
+interface Choice {
+  place: Place;
+  style: Style;
+  parts: BodyPart[];
+  duration: number;
+  spare: Joint[];
+}
+const DEFAULT_CHOICE: Choice = { place: 'gym', style: 'classic', parts: ['full'], duration: 45, spare: [] };
+
 export default function Training() {
+  const [settings] = useSettings();
+  const toast = useToast();
+  const stored = useLiveQuery(async () => {
+    const [c, p] = await db.kv.bulkGet(['trainChoice', 'plan']);
+    const open = await db.workouts.orderBy('startedAt').reverse().filter((w) => !w.finishedAt).first();
+    return {
+      choice: (c?.value as Choice) ?? DEFAULT_CHOICE,
+      plan: (p?.value as { date: string; plan: Plan } | undefined) ?? null,
+      open: open ?? null
+    };
+  }, []);
+  const history = useLiveQuery(() => db.workouts.orderBy('startedAt').reverse().filter((w) => !!w.finishedAt).limit(60).toArray(), []);
+  const [view, setView] = useState<'choose' | 'plan' | null>(null);
+  const [workoutId, setWorkoutId] = useState<number | null>(null);
+  const [swap, setSwap] = useState<number | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
+  const [showHistory, setShowHistory] = useState(false);
+  const [detail, setDetail] = useState<Workout | null>(null);
+
+  if (!stored || !settings) return <div className="screen" />;
+  const { choice, open } = stored;
+  const plan = stored.plan && stored.plan.date === isoDate() ? stored.plan.plan : null;
+  const current = view ?? (plan ? 'plan' : 'choose');
+
+  const set = (patch: Partial<Choice>) => db.kv.put({ key: 'trainChoice', value: { ...choice, ...patch } });
+  const savePlan = (p: Plan) => db.kv.put({ key: 'plan', value: { date: isoDate(), plan: p } });
+  const input = (): PlanInput => ({ ...choice, trainGoal: settings.trainGoal, level: settings.level });
+
+  const create = async () => {
+    const p = generatePlan(input());
+    if (!p.items.length) return toast('Mit dieser Auswahl gibt es keine passende Übung. Weniger schonen oder andere Körperteile wählen.');
+    await savePlan(p);
+    setView('plan');
+    window.scrollTo(0, 0);
+  };
+
+  const togglePart = (p: BodyPart) => {
+    if (p === 'full') return set({ parts: ['full'] });
+    const without = choice.parts.filter((x) => x !== 'full');
+    const next = without.includes(p) ? without.filter((x) => x !== p) : [...without, p];
+    set({ parts: next.length ? next : ['full'] });
+  };
+
+  const start = async () => {
+    if (!plan) return;
+    if (open) await db.workouts.put({ ...open, finishedAt: Date.now() });
+    const logs = plan.items.map((it) => Array.from({ length: it.sets }, () => ({ done: false })));
+    const id = await db.workouts.add({ date: isoDate(), startedAt: Date.now(), plan, logs });
+    setWorkoutId(id);
+  };
+
+  const doSwap = async (exId: string) => {
+    if (!plan || swap == null) return;
+    const e = byId.get(exId)!;
+    const old = plan.items[swap];
+    const item = plan.style === 'circuit' ? { ...old, exerciseId: exId } : scheme(e, { trainGoal: settings.trainGoal, level: settings.level, place: plan.place });
+    const items = plan.items.slice();
+    items[swap] = item;
+    await savePlan({ ...plan, items });
+    setSwap(null);
+  };
+
+  const openBanner = open && (
+    <button className="btn primary block" style={{ marginBottom: 12 }} onClick={() => setWorkoutId(open.id!)}>
+      <IconPlay size={18} /> Laufendes Training fortsetzen
+    </button>
+  );
+
   return (
-    <div className="screen">
-      <div className="head">
-        <h1>Training</h1>
-      </div>
-      <div className="empty">Training kommt in einem späteren Schritt.</div>
+    <div className={'screen' + (current === 'plan' ? ' with-footer' : '')}>
+      {current === 'choose' && (
+        <>
+          <div className="head">
+            <h1>Training</h1>
+            <button className="icon-btn filled" onClick={() => setShowHistory(true)} aria-label="Verlauf">
+              <IconHistory size={20} />
+            </button>
+          </div>
+          {openBanner}
+          {plan && (
+            <button className="btn block" style={{ marginBottom: 8 }} onClick={() => setView('plan')}>
+              Heutigen Plan ansehen
+            </button>
+          )}
+
+          <h2 style={{ marginTop: 8 }}>Wo</h2>
+          <Seg value={choice.place} options={[{ value: 'gym', label: 'Gym' }, { value: 'home', label: 'Zuhause' }]} onChange={(v) => set({ place: v })} />
+          {choice.place === 'home' && <p className="muted small" style={{ margin: '8px 4px 0' }}>Nur Körpergewicht und Boden – keine Geräte.</p>}
+
+          <h2>Art</h2>
+          <Seg value={choice.style} options={[{ value: 'classic', label: 'Klassisch' }, { value: 'circuit', label: 'Zirkeltraining' }]} onChange={(v) => set({ style: v })} />
+          <p className="muted small" style={{ margin: '8px 4px 0' }}>
+            {choice.style === 'classic' ? 'Sätze und Wiederholungen.' : 'Stationen mit Zeit und Pause, inklusive Boxübungen ohne Gerät.'}
+          </p>
+
+          <h2>Körperteile</h2>
+          <Chips options={PARTS} selected={choice.parts} onToggle={togglePart} />
+
+          <h2>Dauer</h2>
+          <Seg
+            value={String(choice.duration)}
+            options={['30', '45', '60', '90'].map((d) => ({ value: d, label: `${d} Min.` }))}
+            onChange={(v) => set({ duration: Number(v) })}
+          />
+
+          <h2>Schonen</h2>
+          <Chips
+            warn
+            options={JOINTS}
+            selected={choice.spare}
+            onToggle={(j) => set({ spare: choice.spare.includes(j) ? choice.spare.filter((x) => x !== j) : [...choice.spare, j] })}
+          />
+          <p className="muted small" style={{ margin: '8px 4px 0' }}>
+            Gewählte Bereiche werden im Plan nicht belastet.
+          </p>
+
+          <button className="btn primary block" style={{ marginTop: 24 }} onClick={create}>
+            Plan erstellen
+          </button>
+        </>
+      )}
+
+      {current === 'plan' && plan && (
+        <>
+          <div className="head">
+            <button className="icon-btn" onClick={() => setView('choose')} aria-label="Zurück zur Auswahl">
+              <IconBack />
+            </button>
+            <h1>Plan für heute</h1>
+            <button className="icon-btn filled" onClick={() => setShowHistory(true)} aria-label="Verlauf">
+              <IconHistory size={20} />
+            </button>
+          </div>
+          {openBanner}
+          <div className="chips" style={{ marginBottom: 12 }}>
+            {[
+              plan.place === 'gym' ? 'Gym' : 'Zuhause',
+              plan.style === 'classic' ? 'Klassisch' : `Zirkel · ${plan.rounds} Runden`,
+              ...plan.parts.map(partLabel),
+              `${plan.duration} Min.`
+            ].map((t) => (
+              <span className="tag" key={t} style={{ fontSize: 13, padding: '5px 12px' }}>
+                {t}
+              </span>
+            ))}
+          </div>
+          {plan.spare.length > 0 && (
+            <div className="note" style={{ marginBottom: 12 }}>
+              <IconAlert size={20} style={{ flex: '0 0 20px' }} />
+              <div>
+                <b>Schonen: {plan.spare.map((j) => JOINTS.find((x) => x.value === j)!.label).join(', ')}.</b>
+                {plan.skipped.length > 0 && (
+                  <>
+                    {' '}
+                    Ausgelassen: {plan.skipped.slice(0, 5).join(', ')}
+                    {plan.skipped.length > 5 ? ` und ${plan.skipped.length - 5} weitere` : ''}.
+                  </>
+                )}
+              </div>
+            </div>
+          )}
+
+          {!!plan.emptyParts?.length && (
+            <div className="note" style={{ marginBottom: 12 }}>
+              <IconAlert size={20} style={{ flex: '0 0 20px' }} />
+              <div>Für {plan.emptyParts.map(partLabel).join(', ')} gibt es mit dieser Auswahl keine passende Übung.</div>
+            </div>
+          )}
+
+          <div className="card">
+            <h3 style={{ marginBottom: 6 }}>Aufwärmen</h3>
+            <ul className="muted small" style={{ margin: 0, paddingLeft: 18 }}>
+              {plan.warmup.map((x) => (
+                <li key={x}>{x}</li>
+              ))}
+            </ul>
+          </div>
+
+          <div className="card tight" style={{ marginTop: 12 }}>
+            {plan.items.map((it, i) => {
+              const e = byId.get(it.exerciseId);
+              if (!e) return null;
+              return (
+                <div className="list-row" key={it.exerciseId} style={{ paddingRight: 8 }}>
+                  <button className="grow" style={{ textAlign: 'left', minHeight: 44 }} onClick={() => setInfo(it.exerciseId)}>
+                    <div className="title" style={{ lineHeight: 1.3 }}>
+                      {i + 1}. {e.name}
+                    </div>
+                    <div className="meta" style={{ marginTop: 2 }}>
+                      {e.boxing ? 'Boxen/Kondition' : partLabel(e.target)}
+                    </div>
+                    <div className="meta" style={{ color: 'var(--text)' }}>
+                      {plan.style === 'circuit'
+                        ? `${it.seconds} s Arbeit · ${it.rest} s Pause`
+                        : `${it.sets} × ${it.seconds ? it.seconds + ' s' : it.reps} · ${it.rest} s Pause`}
+                    </div>
+                  </button>
+                  <button className="icon-btn filled" onClick={() => setSwap(i)} aria-label={`${e.name} tauschen`}>
+                    <IconSwap size={20} />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+          {plan.style === 'circuit' && (
+            <p className="muted small center">
+              {plan.rounds} Runden, {plan.roundRest} s Pause zwischen den Runden.
+            </p>
+          )}
+
+          <div className="footer-bar">
+            <div className="footer-bar-inner">
+              <button className="btn" onClick={create}>
+                <IconShuffle size={20} /> Neu würfeln
+              </button>
+              <button className="btn primary grow" onClick={start}>
+                <IconPlay size={18} /> Training starten
+              </button>
+            </div>
+          </div>
+        </>
+      )}
+
+      {swap != null && plan && (
+        <Sheet title="Übung tauschen" onClose={() => setSwap(null)}>
+          <div className="card tight">
+            {alternatives(plan, swap, settings.level).map((e) => (
+              <button className="list-row" key={e.id} onClick={() => doSwap(e.id)}>
+                <div className="grow">
+                  <div className="title">{e.name}</div>
+                  <div className="meta">
+                    {partLabel(e.target)} · {e.equipment}
+                  </div>
+                </div>
+              </button>
+            ))}
+            {!alternatives(plan, swap, settings.level).length && <div className="empty">Keine passende Alternative mit dieser Auswahl.</div>}
+          </div>
+        </Sheet>
+      )}
+
+      {info && (
+        <Sheet title={byId.get(info)?.name} onClose={() => setInfo(null)}>
+          <p style={{ marginTop: 0 }}>{byId.get(info)?.howto}</p>
+          <p className="muted small">
+            Gerät: {byId.get(info)?.equipment}
+            {byId.get(info)?.secondary.length ? ` · hilft mit: ${byId.get(info)!.secondary.map(partLabel).join(', ')}` : ''}
+          </p>
+        </Sheet>
+      )}
+
+      {showHistory && (
+        <Sheet title="Verlauf" onClose={() => (setShowHistory(false), setDetail(null))}>
+          {detail ? (
+            <>
+              <p className="muted" style={{ marginTop: 0 }}>
+                {longDate(detail.date)} · {detail.plan.parts.map(partLabel).join(', ')}
+              </p>
+              {detail.plan.items.map((it, i) => {
+                const done = detail.logs[i]?.filter((s) => s.done) ?? [];
+                if (!done.length) return null;
+                return (
+                  <div className="card" key={i} style={{ marginBottom: 8, padding: 12 }}>
+                    <h3>{byId.get(it.exerciseId)?.name}</h3>
+                    <div className="muted small">
+                      {it.seconds
+                        ? `${done.length} × ${it.seconds} s`
+                        : done.map((s) => (s.weight != null ? `${s.weight.toLocaleString('de-AT')} kg × ${s.reps ?? '–'}` : `${s.reps ?? '✓'} Wdh.`)).join(', ')}
+                    </div>
+                  </div>
+                );
+              })}
+              <div className="row">
+                <button className="btn grow" onClick={() => setDetail(null)}>
+                  Zurück
+                </button>
+                <button
+                  className="btn danger"
+                  aria-label="Training löschen"
+                  onClick={async () => {
+                    await db.workouts.delete(detail.id!);
+                    setDetail(null);
+                    toast('Training gelöscht');
+                  }}
+                >
+                  <IconTrash size={20} />
+                </button>
+              </div>
+            </>
+          ) : history?.length ? (
+            <div className="card tight">
+              {history.map((h) => (
+                <button className="list-row" key={h.id} onClick={() => setDetail(h)}>
+                  <div className="grow">
+                    <div className="title">{longDate(h.date)}</div>
+                    <div className="meta">
+                      {h.plan.place === 'gym' ? 'Gym' : 'Zuhause'} · {h.plan.parts.map(partLabel).join(', ')} ·{' '}
+                      {Math.max(1, Math.round((h.finishedAt! - h.startedAt) / 60000))} Min. · {h.logs.flat().filter((s) => s.done).length} Sätze
+                    </div>
+                  </div>
+                </button>
+              ))}
+            </div>
+          ) : (
+            <div className="empty">Noch keine Trainings.</div>
+          )}
+        </Sheet>
+      )}
+
+      {workoutId != null && <WorkoutScreen id={workoutId} onClose={() => setWorkoutId(null)} />}
     </div>
   );
 }

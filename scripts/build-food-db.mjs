@@ -470,7 +470,7 @@ function offToFood(p, srcIdx) {
   if (kcal > 20 && off > 0.35) return null; // sehr wahrscheinlich Tippfehler im Datensatz
   const approx = off > 0.15 || sugar == null || salt == null;
   const cats = p.categories_tags ?? [];
-  const isDrink = cats.some((c) => /beverages|drinks|milks|waters/.test(c)) || /\d\s*(ml|l|cl)\b/i.test(p.quantity ?? '');
+  const isDrink = cats.some((c) => /^en:(beverages|milks|waters|sodas|alcoholic-beverages|juices-and-nectars|beers|wines)$/.test(c)) || /\d\s*(ml|l|cl)\b/i.test(p.quantity ?? '');
   const brand = (p.brands ?? '').split(',')[0].trim() || undefined;
   const servingQ = Number(p.serving_quantity);
   const piece = pieceFromQuantity(p.quantity);

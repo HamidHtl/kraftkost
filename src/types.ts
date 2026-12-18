@@ -149,6 +149,7 @@ export interface Plan {
   warmup: string[];
   items: PlanItem[];
   skipped: string[]; // Namen, die wegen "Schonen" ausgelassen wurden
+  emptyParts?: BodyPart[]; // Körperteile ohne passende Übung
 }
 
 export interface SetLog {
