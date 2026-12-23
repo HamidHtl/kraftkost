@@ -268,6 +268,12 @@ export default function Goals() {
       <p className="muted tiny center" style={{ marginTop: 28 }}>
         Kraftkost · offline · ohne Konto · ohne Tracking
       </p>
+      <p className="muted tiny center" style={{ marginTop: 6 }}>
+        Übungsbilder: Exercise data by{' '}
+        <a href="https://repdb.co" target="_blank" rel="noreferrer nofollow" style={{ color: 'inherit', textDecoration: 'underline' }}>
+          RepDB (repdb.co)
+        </a>
+      </p>
 
       {importFile && (
         <Sheet title="Backup importieren?" onClose={() => setImportFile(null)}>

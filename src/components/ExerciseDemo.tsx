@@ -1,21 +1,38 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { byId, partLabel } from '../lib/plan';
-import Figure, { hasFigure } from './Figure';
+import { artUrl, useArt } from '../lib/art';
 import { IconPause, IconPlay } from './Icons';
 
-/** Ausführung: animierte Figur + Schritte in Worten */
+/** Ausführung: Bild (Start/Ende im Wechsel) + Schritte in Worten */
 export default function ExerciseDemo({ id }: { id: string }) {
   const e = byId.get(id);
+  const frames = useArt(id);
+  const [frame, setFrame] = useState(0);
   const [playing, setPlaying] = useState(true);
+  const [broken, setBroken] = useState(false);
+
+  useEffect(() => {
+    if (frames < 2 || !playing) return;
+    const t = window.setInterval(() => setFrame((f) => (f ? 0 : 1)), 1100);
+    return () => window.clearInterval(t);
+  }, [frames, playing]);
+
   if (!e) return null;
   const steps = e.howto.split(/(?<=[^.\s]{3}[.)])\s+(?=[A-ZÄÖÜ])/);
+  const show = frames > 0 && !broken;
 
   return (
     <>
-      {hasFigure(id) && (
-        <button className="demo" onClick={() => setPlaying((p) => !p)} aria-label={playing ? 'Animation anhalten' : 'Animation abspielen'}>
-          <Figure id={id} animate paused={!playing} />
-          <span className="demo-badge">{playing ? <IconPause size={14} /> : <IconPlay size={14} />} {playing ? 'Läuft' : 'Pause'}</span>
+      {show && (
+        <button className="demo" onClick={() => frames > 1 && setPlaying((p) => !p)} aria-label={playing ? 'Bild anhalten' : 'Bewegung abspielen'}>
+          {Array.from({ length: frames }, (_, n) => (
+            <img key={n} src={artUrl(id, n)} alt={`${e.name} – ${n ? 'Endposition' : 'Startposition'}`} style={{ opacity: frame === n ? 1 : 0 }} onError={() => setBroken(true)} />
+          ))}
+          {frames > 1 && (
+            <span className="demo-badge">
+              {playing ? <IconPause size={14} /> : <IconPlay size={14} />} {frame ? 'Ende' : 'Start'}
+            </span>
+          )}
         </button>
       )}
       <h3 style={{ margin: '14px 0 6px' }}>So geht's</h3>

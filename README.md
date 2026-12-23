@@ -80,3 +80,4 @@ Berichte: [`scripts/output/quellen.md`](scripts/output/quellen.md) und [`scripts
 - BLS 4.0: Max Rubner-Institut (2025), CC BY 4.0, DOI 10.25826/Data20251217-134202-0
 - Open Food Facts: ODbL
 - McDonald's: Angaben von mcdonalds.at
+- Übungsbilder: Exercise data by [RepDB](https://repdb.co) (Free Tier, Namensnennung). Die Bilder liegen nicht im Repo, `npm run art` lädt sie (macht auch der Deploy-Workflow); Zuordnung in `src/data/exerciseArt.json`.

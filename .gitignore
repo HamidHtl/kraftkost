@@ -6,3 +6,6 @@ dev-dist
 .DS_Store
 .claude/settings.local.json
 tsconfig.tsbuildinfo
+
+# Übungsbilder (RepDB, werden beim Bauen geladen)
+public/exercises/

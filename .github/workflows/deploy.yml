@@ -24,6 +24,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # Übungsbilder von RepDB holen (nicht im Repo; schlägt der Download fehl, zeigt die App nur Text)
+      - run: npm run art || true
       - run: npm run build
       - uses: actions/upload-pages-artifact@v3
         with:
