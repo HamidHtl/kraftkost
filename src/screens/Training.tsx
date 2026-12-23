@@ -9,6 +9,7 @@ import { IconAlert, IconBack, IconHistory, IconPlay, IconShuffle, IconSwap, Icon
 import WorkoutScreen from './Workout';
 import ExerciseDemo from '../components/ExerciseDemo';
 import Thumb from '../components/Thumb';
+import Library from './Library';
 import type { BodyPart, Joint, Plan, Place, Style, Workout } from '../types';
 
 interface Choice {
@@ -38,6 +39,7 @@ export default function Training() {
   const [swap, setSwap] = useState<number | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [showHistory, setShowHistory] = useState(false);
+  const [showLib, setShowLib] = useState(false);
   const [detail, setDetail] = useState<Workout | null>(null);
 
   const choiceRef = useRef<Choice | null>(null);
@@ -151,6 +153,9 @@ export default function Training() {
 
           <button className="btn primary block" style={{ marginTop: 24 }} onClick={create}>
             Plan erstellen
+          </button>
+          <button className="btn block" style={{ marginTop: 10 }} onClick={() => setShowLib(true)}>
+            Alle Übungen ansehen
           </button>
         </>
       )}
@@ -280,12 +285,10 @@ export default function Training() {
       {info && (
         <Sheet title={byId.get(info)?.name} onClose={() => setInfo(null)}>
           <ExerciseDemo id={info} />
-          <p className="muted small">
-            Gerät: {byId.get(info)?.equipment}
-            {byId.get(info)?.secondary.length ? ` · hilft mit: ${byId.get(info)!.secondary.map(partLabel).join(', ')}` : ''}
-          </p>
         </Sheet>
       )}
+
+      {showLib && <Library onClose={() => setShowLib(false)} />}
 
       {showHistory && (
         <Sheet title="Verlauf" onClose={() => (setShowHistory(false), setDetail(null))}>

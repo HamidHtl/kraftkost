@@ -1,7 +1,9 @@
-import { exerciseImage } from './ExerciseDemo';
-import { IconInfo } from './Icons';
+import Figure from './Figure';
 
 export default function Thumb({ id }: { id: string }) {
-  const src = exerciseImage(id, 0);
-  return <span className="thumb">{src ? <img src={src} alt="" loading="lazy" /> : <IconInfo />}</span>;
+  return (
+    <span className="thumb">
+      <Figure id={id} />
+    </span>
+  );
 }

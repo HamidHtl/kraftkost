@@ -1,60 +1,60 @@
 # Fehlliste – nicht gefunden (nicht geraten)
 
-Erzeugt am 2026-12-18 · Version 76292457a4
+Erzeugt am 2026-12-23 · Version 267d7a7fd1
 
 | Bereich | Einträge |
 |---|---|
-| Gesamt | 9502 |
+| Gesamt | 9542 |
 | BLS 4.0 (allgemein) | 7140 |
 | Gerichte | 44 |
-| Backwaren allgemein (BLS, Durchschnitt) | 19 |
+| Backwaren allgemein (BLS, Durchschnitt) | 59 |
 | Open Food Facts | 2082 |
 | – davon Billa | 791 |
 | – davon Spar | 691 |
 | – davon Hofer | 275 |
 | McDonald's | 217 |
-| mit "ca." (approx) | 461 |
+| mit "ca." (approx) | 501 |
 
-- Backwaren: Kaisersemmel von Billa – nicht in Open Food Facts
-- Backwaren: Kaisersemmel von Hofer – nicht in Open Food Facts
-- Backwaren: Handsemmel von Billa – nicht in Open Food Facts
-- Backwaren: Handsemmel von Hofer – nicht in Open Food Facts
-- Backwaren: Salzstangerl von Billa – nicht in Open Food Facts
-- Backwaren: Salzstangerl von Spar – nicht in Open Food Facts
-- Backwaren: Salzstangerl von Hofer – nicht in Open Food Facts
-- Backwaren: Laugenstange von Billa – nicht in Open Food Facts
-- Backwaren: Laugenbrezel von Billa – nicht in Open Food Facts
-- Backwaren: Laugenbrezel von Hofer – nicht in Open Food Facts
-- Backwaren: Croissant von Spar – nicht in Open Food Facts
-- Backwaren: Butterkipferl von Billa – nicht in Open Food Facts
-- Backwaren: Butterkipferl von Hofer – nicht in Open Food Facts
-- Backwaren: Kornspitz von Billa – nicht in Open Food Facts
-- Backwaren: Vollkornweckerl von Billa – nicht in Open Food Facts
-- Backwaren: Vollkornweckerl von Spar – nicht in Open Food Facts
-- Backwaren: Vollkornweckerl von Hofer – nicht in Open Food Facts
-- Backwaren: Topfengolatsche von Billa – nicht in Open Food Facts
-- Backwaren: Topfengolatsche von Spar – nicht in Open Food Facts
-- Backwaren: Topfengolatsche von Hofer – nicht in Open Food Facts
-- Backwaren: Nussschnecke von Billa – nicht in Open Food Facts
-- Backwaren: Nussschnecke von Spar – nicht in Open Food Facts
-- Backwaren: Nussschnecke von Hofer – nicht in Open Food Facts
-- Backwaren: Plunder (Topfen/Vanille) von Billa – nicht in Open Food Facts
-- Backwaren: Plunder (Topfen/Vanille) von Spar – nicht in Open Food Facts
-- Backwaren: Plunder (Topfen/Vanille) von Hofer – nicht in Open Food Facts
-- Backwaren: Krapfen von Billa – nicht in Open Food Facts
-- Backwaren: Krapfen von Hofer – nicht in Open Food Facts
-- Backwaren: Pizzaschnecke von Billa – nicht in Open Food Facts
-- Backwaren: Pizzaschnecke von Spar – nicht in Open Food Facts
-- Backwaren: Pizzaschnecke von Hofer – nicht in Open Food Facts
-- Backwaren: Schinken-Käse-Stangerl von Billa – nicht in Open Food Facts
-- Backwaren: Schinken-Käse-Stangerl von Spar – nicht in Open Food Facts
-- Backwaren: Schinken-Käse-Stangerl von Hofer – nicht in Open Food Facts
-- Backwaren: Mohnflesserl von Billa – nicht in Open Food Facts
-- Backwaren: Mohnflesserl von Spar – nicht in Open Food Facts
-- Backwaren: Mohnflesserl von Hofer – nicht in Open Food Facts
-- Backwaren: Bauernbrot von Billa – nicht in Open Food Facts
-- Backwaren: Bauernbrot von Spar – nicht in Open Food Facts
-- Backwaren: Bauernbrot von Hofer – nicht in Open Food Facts
+- Backwaren: Kaisersemmel von Billa – keine Herstellerwerte, BLS-Durchschnitt eingetragen
+- Backwaren: Kaisersemmel von Hofer – keine Herstellerwerte, BLS-Durchschnitt eingetragen
+- Backwaren: Handsemmel von Billa – keine Herstellerwerte, BLS-Durchschnitt eingetragen
+- Backwaren: Handsemmel von Hofer – keine Herstellerwerte, BLS-Durchschnitt eingetragen
+- Backwaren: Salzstangerl von Billa – keine Herstellerwerte, BLS-Durchschnitt eingetragen
+- Backwaren: Salzstangerl von Spar – keine Herstellerwerte, BLS-Durchschnitt eingetragen
+- Backwaren: Salzstangerl von Hofer – keine Herstellerwerte, BLS-Durchschnitt eingetragen
+- Backwaren: Laugenstange von Billa – keine Herstellerwerte, BLS-Durchschnitt eingetragen
+- Backwaren: Laugenbrezel von Billa – keine Herstellerwerte, BLS-Durchschnitt eingetragen
+- Backwaren: Laugenbrezel von Hofer – keine Herstellerwerte, BLS-Durchschnitt eingetragen
+- Backwaren: Croissant von Spar – keine Herstellerwerte, BLS-Durchschnitt eingetragen
+- Backwaren: Butterkipferl von Billa – keine Herstellerwerte, BLS-Durchschnitt eingetragen
+- Backwaren: Butterkipferl von Hofer – keine Herstellerwerte, BLS-Durchschnitt eingetragen
+- Backwaren: Kornspitz von Billa – keine Herstellerwerte, BLS-Durchschnitt eingetragen
+- Backwaren: Vollkornweckerl von Billa – keine Herstellerwerte, BLS-Durchschnitt eingetragen
+- Backwaren: Vollkornweckerl von Spar – keine Herstellerwerte, BLS-Durchschnitt eingetragen
+- Backwaren: Vollkornweckerl von Hofer – keine Herstellerwerte, BLS-Durchschnitt eingetragen
+- Backwaren: Topfengolatsche von Billa – keine Herstellerwerte, BLS-Durchschnitt eingetragen
+- Backwaren: Topfengolatsche von Spar – keine Herstellerwerte, BLS-Durchschnitt eingetragen
+- Backwaren: Topfengolatsche von Hofer – keine Herstellerwerte, BLS-Durchschnitt eingetragen
+- Backwaren: Nussschnecke von Billa – keine Herstellerwerte, BLS-Durchschnitt eingetragen
+- Backwaren: Nussschnecke von Spar – keine Herstellerwerte, BLS-Durchschnitt eingetragen
+- Backwaren: Nussschnecke von Hofer – keine Herstellerwerte, BLS-Durchschnitt eingetragen
+- Backwaren: Plunder (Topfen/Vanille) von Billa – keine Herstellerwerte, BLS-Durchschnitt eingetragen
+- Backwaren: Plunder (Topfen/Vanille) von Spar – keine Herstellerwerte, BLS-Durchschnitt eingetragen
+- Backwaren: Plunder (Topfen/Vanille) von Hofer – keine Herstellerwerte, BLS-Durchschnitt eingetragen
+- Backwaren: Krapfen von Billa – keine Herstellerwerte, BLS-Durchschnitt eingetragen
+- Backwaren: Krapfen von Hofer – keine Herstellerwerte, BLS-Durchschnitt eingetragen
+- Backwaren: Pizzaschnecke von Billa – keine Herstellerwerte, BLS-Durchschnitt eingetragen
+- Backwaren: Pizzaschnecke von Spar – keine Herstellerwerte, BLS-Durchschnitt eingetragen
+- Backwaren: Pizzaschnecke von Hofer – keine Herstellerwerte, BLS-Durchschnitt eingetragen
+- Backwaren: Schinken-Käse-Stangerl von Billa – keine Herstellerwerte, BLS-Durchschnitt eingetragen
+- Backwaren: Schinken-Käse-Stangerl von Spar – keine Herstellerwerte, BLS-Durchschnitt eingetragen
+- Backwaren: Schinken-Käse-Stangerl von Hofer – keine Herstellerwerte, BLS-Durchschnitt eingetragen
+- Backwaren: Mohnflesserl von Billa – keine Herstellerwerte, BLS-Durchschnitt eingetragen
+- Backwaren: Mohnflesserl von Spar – keine Herstellerwerte, BLS-Durchschnitt eingetragen
+- Backwaren: Mohnflesserl von Hofer – keine Herstellerwerte, BLS-Durchschnitt eingetragen
+- Backwaren: Bauernbrot von Billa – keine Herstellerwerte, BLS-Durchschnitt eingetragen
+- Backwaren: Bauernbrot von Spar – keine Herstellerwerte, BLS-Durchschnitt eingetragen
+- Backwaren: Bauernbrot von Hofer – keine Herstellerwerte, BLS-Durchschnitt eingetragen
 - Open Food Facts: keine Produkte für Marke „billa-corso“ (Österreich)
 - Open Food Facts: keine Produkte für Marke „mibell“ (Österreich)
 - Open Food Facts: keine Produkte für Marke „knabbernossi“ (Österreich)

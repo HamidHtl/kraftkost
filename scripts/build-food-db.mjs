@@ -658,7 +658,23 @@ async function main() {
           });
         }
       } else {
-        missing.push(`Backwaren: ${item.name} von ${store} – nicht in Open Food Facts`);
+        missing.push(`Backwaren: ${item.name} von ${store} – keine Herstellerwerte, BLS-Durchschnitt eingetragen`);
+        const bb = bls.get(item.bls);
+        if (bb) {
+          add({
+            ...blsFood(bb, { src: blsSrc }),
+            id: `bak-${item.id}-${store.toLowerCase()}`,
+            name: item.name,
+            category: 'Backwaren',
+            store,
+            portionG: item.pieceG,
+            portionLabel: item.pieceLabel ?? '1 Stück',
+            approx: true,
+            note: `Durchschnittswert der Gebäckart (BLS: ${bb.name}), nicht vom Händler. Stückgewicht ist ein üblicher Durchschnitt.`,
+            aliases: [item.name, ...(item.aliases ?? [])],
+            fav: true
+          });
+        }
       }
     }
     // Allgemeiner Eintrag (Durchschnitt) aus dem BLS

@@ -6,6 +6,7 @@ import { ACTIVITY, autoGoals, bmr, fmt, tdee, GOAL_DELTA } from '../lib/calc';
 import { exportBackup, importBackup } from '../lib/backup';
 import { Seg, Stepper, useToast, Sheet } from '../components/UI';
 import { IconDownload, IconUpload, IconInfo } from '../components/Icons';
+import { getTheme, setTheme, type Theme } from '../lib/theme';
 import type { DailyGoals, Settings, TrainGoal, Level, Profile } from '../types';
 
 const TRAIN_GOALS: { value: TrainGoal; label: string; hint: string }[] = [
@@ -38,6 +39,7 @@ export default function Goals() {
   const fileRef = useRef<HTMLInputElement>(null);
   const switched = useRef(false);
   const [importFile, setImportFile] = useState<File | null>(null);
+  const [theme, setThemeState] = useState<Theme>(getTheme());
   const lastBackup = useLiveQuery(() => db.kv.get('lastBackup'), []);
   const persisted = useLiveQuery(async () => (navigator.storage?.persisted ? navigator.storage.persisted() : false), []);
 
@@ -99,6 +101,17 @@ export default function Goals() {
       <div className="head">
         <h1>Ziele</h1>
       </div>
+
+      <h2>Darstellung</h2>
+      <Seg
+        value={theme}
+        options={[
+          { value: 'dark', label: 'Dunkel' },
+          { value: 'light', label: 'Hell' },
+          { value: 'auto', label: 'Automatisch' }
+        ]}
+        onChange={(v) => (setTheme(v), setThemeState(v))}
+      />
 
       <h2>Profil</h2>
       <div className="card tight">

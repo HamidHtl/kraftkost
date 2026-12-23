@@ -119,9 +119,17 @@ export default function AmountSheet({
           <Macro label="Kohlenh." v={n.carbs} color="var(--carbs)" ca={ca} />
           <Macro label="Fett" v={n.fat} color="var(--fat)" ca={ca} />
         </div>
-        <div className="muted small">
-          Zucker {nv(food.sugar, n.sugar)} · Ballaststoffe {nv(food.fiber, n.fiber)} · Salz {nv(food.salt, n.salt, 2)}
-        </div>
+        <table className="nt">
+          <tbody>
+            <tr><td>Fett</td><td>{nv(food.fat, n.fat)}</td></tr>
+            <tr className="sub"><td>davon gesättigt</td><td>{nv(food.satFat, (food.satFat ?? 0) * (n.fat && food.fat ? n.fat / food.fat : 0))}</td></tr>
+            <tr><td>Kohlenhydrate</td><td>{nv(food.carbs, n.carbs)}</td></tr>
+            <tr className="sub"><td>davon Zucker</td><td>{nv(food.sugar, n.sugar)}</td></tr>
+            <tr><td>Ballaststoffe</td><td>{nv(food.fiber, n.fiber)}</td></tr>
+            <tr><td>Eiweiß</td><td>{nv(food.protein, n.protein)}</td></tr>
+            <tr><td>Salz</td><td>{nv(food.salt, n.salt, 2)}</td></tr>
+          </tbody>
+        </table>
       </div>
 
       {mode === 'add' && (

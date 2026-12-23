@@ -1,26 +1,26 @@
 # Quellen der Lebensmitteldatenbank
 
-Erzeugt am 2026-12-18 · Version 76292457a4
+Erzeugt am 2026-12-23 · Version 267d7a7fd1
 
 | Bereich | Einträge |
 |---|---|
-| Gesamt | 9502 |
+| Gesamt | 9542 |
 | BLS 4.0 (allgemein) | 7140 |
 | Gerichte | 44 |
-| Backwaren allgemein (BLS, Durchschnitt) | 19 |
+| Backwaren allgemein (BLS, Durchschnitt) | 59 |
 | Open Food Facts | 2082 |
 | – davon Billa | 791 |
 | – davon Spar | 691 |
 | – davon Hofer | 275 |
 | McDonald's | 217 |
-| mit "ca." (approx) | 461 |
+| mit "ca." (approx) | 501 |
 
-- **BLS 4.0 – Bundeslebensmittelschlüssel, Max Rubner-Institut (CC BY 4.0)** – https://blsdb.de/ (abgerufen 2026-12-18)
-- **Berechnet aus BLS 4.0-Zutaten (Standardrezept)** – https://blsdb.de/ (abgerufen 2026-12-18)
-- **Open Food Facts Österreich (ODbL)** – https://at.openfoodfacts.org/ (abgerufen 2026-12-18)
-- **Open Food Facts Österreich – Median mehrerer Produkte** – https://at.openfoodfacts.org/ (abgerufen 2026-12-18)
-- **McDonald's Österreich – Nährwerte der Produktseiten** – https://www.mcdonalds.at/produkte (abgerufen 2026-12-18)
-- **McDonald's Österreich – Summe der Einzelprodukte** – https://www.mcdonalds.at/produkte (abgerufen 2026-12-18)
+- **BLS 4.0 – Bundeslebensmittelschlüssel, Max Rubner-Institut (CC BY 4.0)** – https://blsdb.de/ (abgerufen 2026-12-23)
+- **Berechnet aus BLS 4.0-Zutaten (Standardrezept)** – https://blsdb.de/ (abgerufen 2026-12-23)
+- **Open Food Facts Österreich (ODbL)** – https://at.openfoodfacts.org/ (abgerufen 2026-12-23)
+- **Open Food Facts Österreich – Median mehrerer Produkte** – https://at.openfoodfacts.org/ (abgerufen 2026-12-23)
+- **McDonald's Österreich – Nährwerte der Produktseiten** – https://www.mcdonalds.at/produkte (abgerufen 2026-12-23)
+- **McDonald's Österreich – Summe der Einzelprodukte** – https://www.mcdonalds.at/produkte (abgerufen 2026-12-23)
 
 ## Lizenzen
 

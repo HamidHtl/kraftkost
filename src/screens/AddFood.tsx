@@ -216,6 +216,16 @@ export default function AddFood({ date, meal, onClose }: { date: string; meal: M
   );
 }
 
+function Nut({ k, v, text, color, big }: { k: string; v?: number | null; text?: string; color: string; big?: boolean }) {
+  const val = text ?? (v == null ? '–' : `${fmt(v, v < 10 ? 1 : 0)} g`);
+  return (
+    <span className="nc">
+      <b style={{ color, fontSize: big ? 16 : 14 }}>{val}</b>
+      <span className="k">{k}</span>
+    </span>
+  );
+}
+
 function FoodList({ foods, onPick, onQuick }: { foods: Food[]; onPick: (f: Food) => void; onQuick: (f: Food) => void }) {
   return (
     <div className="card tight">
@@ -240,17 +250,12 @@ function FoodList({ foods, onPick, onQuick }: { foods: Food[]; onPick: (f: Food)
                 {f.category === 'Gerichte' && <span className="tag">Gericht</span>}
                 <span>{refLabel(f)}</span>
               </div>
-              <div className="meta" style={{ marginTop: 2 }}>
-                <span style={{ color: 'var(--text)', fontWeight: 600 }}>
-                  {ca}
-                  {fmt(n.kcal)} kcal
-                </span>
-                {f.protein != null && (
-                  <span style={{ color: 'var(--protein)' }}>
-                    {' '}
-                    · {fmt(n.protein, n.protein < 10 ? 1 : 0)} g Protein
-                  </span>
-                )}
+              <div className="nut4">
+                <Nut k="kcal" text={`${ca}${fmt(n.kcal)}`} color="var(--text)" big />
+                <Nut k="Protein" v={f.protein == null ? null : n.protein} color="var(--protein)" />
+                <Nut k="Kohlenh." v={f.carbs == null ? null : n.carbs} color="var(--carbs)" />
+                <Nut k="Fett" v={f.fat == null ? null : n.fat} color="var(--fat)" />
+                <Nut k="Zucker" v={f.sugar == null ? null : n.sugar} color="var(--muted)" />
               </div>
             </button>
             <button className="icon-btn accent" onClick={() => onQuick(f)} aria-label={`${f.name} hinzufügen`}>
