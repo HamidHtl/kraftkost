@@ -9,6 +9,7 @@ const MAP = JSON.parse(readFileSync(new URL('../src/data/exerciseArt.json', impo
 const OUT = new URL('../public/exercises/', import.meta.url);
 mkdirSync(OUT, { recursive: true });
 
+const YU = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/'; // Unlicense (gemeinfrei)
 const get = async (path) => {
   const res = await fetch(RAW + path, { signal: AbortSignal.timeout(40000) });
   if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -22,14 +23,24 @@ try {
   const list = Array.isArray(data) ? data : data.exercises;
   const by = new Map(list.map((x) => [x.id, x.images?.flat ?? {}]));
   const jobs = Object.entries(MAP).map(([id, src]) => {
+    if (src.startsWith('yu:')) return { id, yu: src.slice(3), files: [] };
     const f = by.get(src) ?? {};
     const files = f.start && f.peak ? [f.start, f.peak] : f.main ? [f.main] : [];
     return { id, files };
   });
   for (let i = 0; i < jobs.length; i += 8) {
     await Promise.all(
-      jobs.slice(i, i + 8).map(async ({ id, files }) => {
+      jobs.slice(i, i + 8).map(async ({ id, files, yu }) => {
         try {
+          if (yu) {
+            for (const n of [0, 1]) {
+              const res = await fetch(`${YU}${yu}/${n}.jpg`, { signal: AbortSignal.timeout(40000) });
+              if (!res.ok) throw new Error('HTTP ' + res.status);
+              writeFileSync(new URL(`${id}-${n}.jpg`, OUT), Buffer.from(await res.arrayBuffer()));
+            }
+            index[id] = '2j';
+            return;
+          }
           if (!files.length) throw new Error('keine Bilder in der Liste');
           for (const [n, file] of files.entries()) writeFileSync(new URL(`${id}-${n}.webp`, OUT), Buffer.from(await (await get(file)).arrayBuffer()));
           index[id] = files.length;
