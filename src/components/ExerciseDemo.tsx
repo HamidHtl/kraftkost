@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { byId, partLabel } from '../lib/plan';
 import { artUrl, useArt } from '../lib/art';
+import similar from '../data/exerciseArtSimilar.json';
 import { IconPause, IconPlay } from './Icons';
 
 /** Ausführung: Bild (Start/Ende im Wechsel) + Schritte in Worten */
@@ -34,6 +35,11 @@ export default function ExerciseDemo({ id }: { id: string }) {
             </span>
           )}
         </button>
+      )}
+      {show && similar.includes(id) && (
+        <p className="muted tiny" style={{ margin: '8px 4px 0', textAlign: 'center' }}>
+          Das Bild zeigt eine ähnliche Übung – die genaue Ausführung steht im Text.
+        </p>
       )}
       <h3 style={{ margin: '14px 0 6px' }}>So geht's</h3>
       <ol className="steps">
