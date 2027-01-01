@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db';
 import { Sheet, Seg, Stepper } from './UI';
 import FoodThumb from './FoodThumb';
 import { findPhoto } from '../lib/online';
+import { shrink } from './Photos';
 import { invalidateFoods } from '../lib/foods';
 import { IconStar, IconTrash } from './Icons';
 import { amountLabel, fmt, nutrientsOf, portionGrams, portionName, refLabel } from '../lib/calc';
@@ -53,6 +54,19 @@ export default function AmountSheet({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [food.id]);
 
+  const own = useLiveQuery(async () => (await db.foodPhotos.get(food.id))?.data, [food.id]);
+  const camRef = useRef<HTMLInputElement>(null);
+  const galRef = useRef<HTMLInputElement>(null);
+  const setOwn = async (files: FileList | null) => {
+    const f = files?.[0];
+    if (!f) return;
+    try {
+      await db.foodPhotos.put({ id: food.id, data: await shrink(f, 400) });
+    } catch {
+      /* Bild nicht lesbar */
+    }
+  };
+
   const pg = portionGrams(food);
   const hasPortion = food.ref === 'Stück' || food.ref === 'Portion' || !!pg;
   const gramsPossible = food.ref === '100g' || food.ref === '100ml' || !!pg;
@@ -82,8 +96,23 @@ export default function AmountSheet({
       }
       onClose={onClose}
     >
-      <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 12 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, marginBottom: 12 }}>
         <FoodThumb food={food} img={photo} large />
+        <div className="row" style={{ gap: 6 }}>
+          <button className="btn sm" onClick={() => camRef.current?.click()}>
+            Eigenes Foto
+          </button>
+          <button className="btn sm" onClick={() => galRef.current?.click()}>
+            Aus Galerie
+          </button>
+          {own && (
+            <button className="btn sm" onClick={() => db.foodPhotos.delete(food.id)}>
+              Entfernen
+            </button>
+          )}
+        </div>
+        <input ref={camRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => (setOwn(e.target.files), (e.target.value = ''))} />
+        <input ref={galRef} type="file" accept="image/*" hidden onChange={(e) => (setOwn(e.target.files), (e.target.value = ''))} />
       </div>
       <div className="row" style={{ marginTop: -6, marginBottom: 12 }}>
         <span className="muted small grow">

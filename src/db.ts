@@ -20,6 +20,10 @@ export interface Photo {
   data: string; // verkleinertes JPEG als Data-URL
   createdAt: number;
 }
+export interface FoodPhoto {
+  id: string; // Lebensmittel-ID
+  data: string; // verkleinertes JPEG als Data-URL
+}
 export interface Favorite {
   foodId: string;
   addedAt: number;
@@ -40,6 +44,7 @@ class AppDB extends Dexie {
   lastSets!: Table<LastSets, string>;
   weights!: Table<WeightEntry, string>;
   photos!: Table<Photo, number>;
+  foodPhotos!: Table<FoodPhoto, string>;
 
   constructor() {
     super('kraftkost');
@@ -54,6 +59,7 @@ class AppDB extends Dexie {
     });
     this.version(2).stores({ weights: 'date' });
     this.version(3).stores({ photos: '++id, date' });
+    this.version(4).stores({ foodPhotos: 'id' });
   }
 }
 

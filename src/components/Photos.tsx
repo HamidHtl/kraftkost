@@ -6,7 +6,7 @@ import { Sheet, useToast } from './UI';
 import { IconPlus, IconTrash } from './Icons';
 
 /** Foto verkleinern (längste Seite 1280 px) und als JPEG-Text speichern, damit es wenig Platz braucht */
-async function shrink(file: File): Promise<string> {
+export async function shrink(file: File, max = 1280): Promise<string> {
   const url = URL.createObjectURL(file);
   try {
     const img = await new Promise<HTMLImageElement>((res, rej) => {
@@ -15,7 +15,7 @@ async function shrink(file: File): Promise<string> {
       i.onerror = () => rej(new Error('Das Bild konnte nicht gelesen werden.'));
       i.src = url;
     });
-    const k = Math.min(1, 1280 / Math.max(img.naturalWidth, img.naturalHeight));
+    const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
     const c = document.createElement('canvas');
     c.width = Math.round(img.naturalWidth * k);
     c.height = Math.round(img.naturalHeight * k);
