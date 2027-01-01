@@ -42,6 +42,7 @@ export default function Goals() {
   const switched = useRef(false);
   const [importFile, setImportFile] = useState<File | null>(null);
   const [theme, setThemeState] = useState<Theme>(getTheme());
+  const [tab, setTab] = useState<'ziel' | 'tag' | 'mehr'>('ziel');
   const lastBackup = useLiveQuery(() => db.kv.get('lastBackup'), []);
   const persisted = useLiveQuery(async () => (navigator.storage?.persisted ? navigator.storage.persisted() : false), []);
 
@@ -112,18 +113,21 @@ export default function Goals() {
         <h1>Ziele</h1>
       </div>
 
-      <h2>Darstellung</h2>
-      <Seg
-        value={theme}
-        options={[
-          { value: 'dark', label: 'Dunkel' },
-          { value: 'light', label: 'Hell' },
-          { value: 'auto', label: 'Automatisch' }
-        ]}
-        onChange={(v) => (setTheme(v), setThemeState(v))}
-      />
+      <div style={{ marginBottom: 12 }}>
+        <Seg
+          value={tab}
+          options={[
+            { value: 'ziel', label: 'Ziel' },
+            { value: 'tag', label: 'Tagesziele' },
+            { value: 'mehr', label: 'Mehr' }
+          ]}
+          onChange={setTab}
+        />
+      </div>
 
-      <h2>Profil</h2>
+      {tab === 'ziel' && (
+        <>
+      <h2 style={{ marginTop: 0 }}>Profil</h2>
       <div className="card tight">
         <div className="stepper-row">
           <span className="grow">Gewicht</span>
@@ -300,7 +304,12 @@ export default function Goals() {
         })()}
       </div>
 
-      <h2>Tagesziele</h2>
+        </>
+      )}
+
+      {tab === 'tag' && (
+        <>
+      <h2 style={{ marginTop: 0 }}>Tagesziele</h2>
       <Seg
         value={s.mode}
         options={[
@@ -331,7 +340,12 @@ export default function Goals() {
         Wasser in Gläsern à 250 ml ({fmt(s.goals.water * 0.25, 2)} l).
       </p>
 
-      <h2>Training</h2>
+        </>
+      )}
+
+      {tab === 'mehr' && (
+        <>
+      <h2 style={{ marginTop: 0 }}>Training</h2>
       <div className="chips">
         {TRAIN_GOALS.map((t) => (
           <button key={t.value} className={'chip' + (s.trainGoal === t.value ? ' on' : '')} onClick={() => save({ ...s, trainGoal: t.value })}>
@@ -343,6 +357,17 @@ export default function Goals() {
         {tg.hint}
       </p>
       <Seg value={s.level} options={LEVELS} onChange={(v) => save({ ...s, level: v })} />
+
+      <h2>Darstellung</h2>
+      <Seg
+        value={theme}
+        options={[
+          { value: 'dark', label: 'Dunkel' },
+          { value: 'light', label: 'Hell' },
+          { value: 'auto', label: 'Automatisch' }
+        ]}
+        onChange={(v) => (setTheme(v), setThemeState(v))}
+      />
 
       <h2>Backup</h2>
       <div className="card">
@@ -375,6 +400,9 @@ export default function Goals() {
           </p>
         )}
       </div>
+
+        </>
+      )}
 
       <p className="muted tiny center" style={{ marginTop: 28 }}>
         Kraftkost · offline · ohne Konto · ohne Tracking

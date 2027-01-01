@@ -143,7 +143,7 @@ export default function Training() {
   );
 
   return (
-    <div className={'screen' + (current === 'plan' ? ' with-footer' : '')}>
+    <div className={'screen with-footer'}>
       {current === 'choose' && (
         <>
           <div className="head">
@@ -187,15 +187,15 @@ export default function Training() {
             </>
           )}
 
-          <h2 style={{ marginTop: 8 }}>Wo</h2>
-          <Seg value={choice.place} options={[{ value: 'gym', label: 'Gym' }, { value: 'home', label: 'Zuhause' }]} onChange={(v) => set({ place: v })} />
-          {choice.place === 'home' && <p className="muted small" style={{ margin: '8px 4px 0' }}>Nur Körpergewicht und Boden – keine Geräte.</p>}
-
-          <h2>Art</h2>
-          <Seg value={choice.style} options={[{ value: 'classic', label: 'Klassisch' }, { value: 'circuit', label: 'Zirkeltraining' }]} onChange={(v) => set({ style: v })} />
-          <p className="muted small" style={{ margin: '8px 4px 0' }}>
-            {choice.style === 'classic' ? 'Sätze und Wiederholungen.' : 'Stationen mit Zeit und Pause, inklusive Boxübungen ohne Gerät.'}
-          </p>
+          <h2 style={{ marginTop: 8 }}>Wo und wie</h2>
+          <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <Seg value={choice.place} options={[{ value: 'gym', label: 'Gym' }, { value: 'home', label: 'Zuhause' }]} onChange={(v) => set({ place: v })} />
+            <Seg value={choice.style} options={[{ value: 'classic', label: 'Klassisch' }, { value: 'circuit', label: 'Zirkeltraining' }]} onChange={(v) => set({ style: v })} />
+            <p className="muted small" style={{ margin: '0 2px' }}>
+              {choice.place === 'home' ? 'Nur Körpergewicht und Boden, keine Geräte. ' : ''}
+              {choice.style === 'classic' ? 'Sätze und Wiederholungen.' : 'Stationen mit Zeit und Pause, inklusive Boxübungen ohne Gerät.'}
+            </p>
+          </div>
 
           {choice.style === 'classic' && (
             <>
@@ -253,33 +253,45 @@ export default function Training() {
             </>
           )}
 
-          <h2>Dauer</h2>
-          <Seg
-            value={String(choice.duration)}
-            options={['30', '45', '60', '90'].map((d) => ({ value: d, label: `${d} Min.` }))}
-            onChange={(v) => set({ duration: Number(v) })}
-          />
+          <details className="card" style={{ marginTop: 16 }} open={choice.spare.length > 0}>
+            <summary style={{ cursor: 'pointer', fontWeight: 650, minHeight: 32, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+              <span>Dauer und Schonen</span>
+              <span className="muted small" style={{ fontWeight: 500 }}>
+                {choice.duration} Min.{choice.spare.length ? ` · schont ${choice.spare.map((j) => JOINTS.find((x) => x.value === j)!.label).join(', ')}` : ''}
+              </span>
+            </summary>
+            <h3 style={{ margin: '14px 0 8px' }}>Dauer</h3>
+            <Seg
+              value={String(choice.duration)}
+              options={['30', '45', '60', '90'].map((d) => ({ value: d, label: `${d} Min.` }))}
+              onChange={(v) => set({ duration: Number(v) })}
+            />
+            <h3 style={{ margin: '14px 0 8px' }}>Schonen</h3>
+            <Chips
+              warn
+              options={JOINTS}
+              selected={choice.spare}
+              onToggle={(j) => {
+                const cur = choiceRef.current!.spare;
+                set({ spare: cur.includes(j) ? cur.filter((x) => x !== j) : [...cur, j] });
+              }}
+            />
+            <p className="muted small" style={{ margin: '8px 2px 0' }}>
+              Gewählte Bereiche werden im Plan nicht belastet.
+            </p>
+          </details>
 
-          <h2>Schonen</h2>
-          <Chips
-            warn
-            options={JOINTS}
-            selected={choice.spare}
-            onToggle={(j) => {
-              const cur = choiceRef.current!.spare;
-              set({ spare: cur.includes(j) ? cur.filter((x) => x !== j) : [...cur, j] });
-            }}
-          />
-          <p className="muted small" style={{ margin: '8px 4px 0' }}>
-            Gewählte Bereiche werden im Plan nicht belastet.
-          </p>
-
-          <button className="btn primary block" style={{ marginTop: 24 }} onClick={create}>
-            Plan erstellen
-          </button>
-          <button className="btn block" style={{ marginTop: 10 }} onClick={() => setShowLib(true)}>
+          <button className="btn block" style={{ marginTop: 14 }} onClick={() => setShowLib(true)}>
             Alle Übungen ansehen
           </button>
+
+          <div className="footer-bar">
+            <div className="footer-bar-inner">
+              <button className="btn primary grow" onClick={create}>
+                Plan erstellen
+              </button>
+            </div>
+          </div>
         </>
       )}
 
