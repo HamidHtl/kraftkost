@@ -6,6 +6,8 @@ import { ACTIVITY, autoGoals, bmr, fmt, tdee, planOf, goalFor, defaultPace, PACE
 import { exportBackup, importBackup } from '../lib/backup';
 import { Seg, Stepper, useToast, Sheet } from '../components/UI';
 import { IconDownload, IconUpload, IconInfo } from '../components/Icons';
+import { isoDate } from '../lib/date';
+import { applyWeight } from '../lib/calc';
 import { getTheme, setTheme, type Theme } from '../lib/theme';
 import type { DailyGoals, Settings, TrainGoal, Level, Profile } from '../types';
 
@@ -50,6 +52,14 @@ export default function Goals() {
     const next: Settings = { ...s, profile };
     if (s.mode === 'auto') next.goals = autoGoals(profile, s.goals.water);
     save(next);
+  };
+
+  /** Gewicht ändern: wird auch als Eintrag von heute gespeichert (wie in der Statistik) */
+  const setWeight = async (kg: number) => {
+    const { next, reached } = applyWeight(s, kg);
+    await db.weights.put({ date: isoDate(), kg });
+    await save(next);
+    if (reached) toast('Zielgewicht erreicht! Die Kalorien sind jetzt auf Halten gestellt.');
   };
 
   const setGoal = (key: keyof DailyGoals, v: number) => {
@@ -117,7 +127,7 @@ export default function Goals() {
       <div className="card tight">
         <div className="stepper-row">
           <span className="grow">Gewicht</span>
-          <Stepper value={p.weight} step={0.5} min={30} max={300} decimals={1} unit="kg" onChange={(v) => setProfile({ weight: v })} />
+          <Stepper value={p.weight} step={0.5} min={30} max={300} decimals={1} unit="kg" onChange={(v) => setWeight(v)} />
         </div>
         <div className="stepper-row">
           <span className="grow">Größe</span>
@@ -165,7 +175,7 @@ export default function Goals() {
         onChange={(v) =>
           setProfile(
             v === 'keep'
-              ? { goal: v, targetWeight: p.weight, pace: undefined }
+              ? { goal: v, targetWeight: p.weight, pace: undefined, targetDate: undefined }
               : { goal: v, targetWeight: Math.round((p.weight + (v === 'lose' ? -5 : 3)) * 2) / 2, pace: defaultPace(v) }
           )
         }
@@ -184,17 +194,37 @@ export default function Goals() {
               unit="kg"
               onChange={(v) => {
                 const g = goalFor(p.weight, v);
-                setProfile({ targetWeight: v, goal: g, pace: g === 'keep' ? undefined : p.pace ?? defaultPace(g) });
+                setProfile({ targetWeight: v, goal: g, pace: g === 'keep' ? undefined : p.pace ?? defaultPace(g), targetDate: g === 'keep' ? undefined : p.targetDate });
               }}
             />
           </div>
           <div className="stepper-row" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 6, paddingBottom: 12 }}>
             <span className="muted small">Tempo</span>
-            <Seg
-              value={String(p.pace ?? defaultPace(p.goal))}
-              options={PACES[p.goal].map((x) => ({ value: String(x.value), label: `${x.label} · ${fmt(x.value, 2)} kg/Wo.` }))}
-              onChange={(v) => setProfile({ pace: Number(v) })}
-            />
+            <div style={{ opacity: p.targetDate ? 0.45 : 1 }}>
+              <Seg
+                value={String(p.pace ?? defaultPace(p.goal))}
+                options={PACES[p.goal].map((x) => ({ value: String(x.value), label: `${x.label} · ${fmt(x.value, 2)} kg/Wo.` }))}
+                onChange={(v) => setProfile({ pace: Number(v), targetDate: undefined })}
+              />
+            </div>
+            <label htmlFor="tdate" className="muted small" style={{ marginTop: 6 }}>
+              Oder: Bis wann willst du es schaffen?
+            </label>
+            <div className="row" style={{ gap: 8 }}>
+              <input
+                id="tdate"
+                type="date"
+                className="input grow"
+                min={isoDate(new Date(Date.now() + 7 * 86400000))}
+                value={p.targetDate ?? ''}
+                onChange={(e) => setProfile({ targetDate: e.target.value || undefined })}
+              />
+              {p.targetDate && (
+                <button className="btn sm" onClick={() => setProfile({ targetDate: undefined })}>
+                  Zurücksetzen
+                </button>
+              )}
+            </div>
           </div>
         </div>
       )}
@@ -221,17 +251,43 @@ export default function Goals() {
           return (
             <>
               {p.goal !== 'keep' && c.weeks != null && c.date && (
-                <p style={{ margin: '12px 0 0' }}>
-                  <b>
-                    {fmt(p.weight, 1)} → {fmt(p.targetWeight ?? p.weight, 1)} kg
-                  </b>{' '}
-                  in ca. {c.weeks} Wochen, etwa bis {c.date.toLocaleDateString('de-AT', { day: 'numeric', month: 'long', year: 'numeric' })}. Dafür{' '}
-                  isst du {fmt(Math.abs(c.delta))} kcal {c.delta < 0 ? 'weniger' : 'mehr'} als du verbrauchst.
-                </p>
+                <>
+                  <p style={{ margin: '12px 0 0' }}>
+                    <b>
+                      {fmt(p.weight, 1)} → {fmt(p.targetWeight ?? p.weight, 1)} kg
+                    </b>{' '}
+                    in ca. {c.weeks} Wochen, etwa bis {c.date.toLocaleDateString('de-AT', { day: 'numeric', month: 'long', year: 'numeric' })}. Dafür isst du{' '}
+                    <b>
+                      {fmt(Math.abs(c.delta))} kcal {c.delta < 0 ? 'weniger' : 'mehr'}
+                    </b>{' '}
+                    als du verbrauchst, jeden Tag.
+                  </p>
+                  <div className="grid3" style={{ marginTop: 12 }}>
+                    <div className="stat">
+                      <span className="v">{fmt(c.totalKcal)}</span>
+                      <span className="l">kcal {c.delta < 0 ? 'einsparen' : 'mehr'} bis zum Ziel</span>
+                    </div>
+                    <div className="stat">
+                      <span className="v">{fmt(Math.abs(c.delta) * 7)}</span>
+                      <span className="l">kcal pro Woche {c.delta < 0 ? 'weniger' : 'mehr'}</span>
+                    </div>
+                    <div className="stat">
+                      <span className="v">{fmt(c.pace, 2)}</span>
+                      <span className="l">kg pro Woche</span>
+                    </div>
+                  </div>
+                  {c.fromDate && !c.limited && (
+                    <p className="muted small" style={{ margin: '8px 0 0' }}>
+                      Für dein Zieldatum ergibt sich dieses Tempo.
+                    </p>
+                  )}
+                </>
               )}
               {c.limited && (
                 <p className="small" style={{ margin: '8px 0 0', color: 'var(--warn, #b45309)' }}>
-                  Das gewählte Tempo wäre zu hart. Das Defizit ist auf 25 % deines Verbrauchs begrenzt, damit du nicht zu wenig isst. Es dauert deshalb etwas länger.
+                  {p.goal === 'lose'
+                    ? 'Das gewünschte Tempo wäre zu hart. Das Defizit ist auf 25 % deines Verbrauchs begrenzt, damit du nicht zu wenig isst. Es dauert deshalb etwas länger.'
+                    : 'Das gewünschte Tempo wäre zu schnell. Ich habe den Überschuss auf 700 kcal pro Tag begrenzt, sonst wird es vor allem Fett. Es dauert deshalb etwas länger.'}
                 </p>
               )}
               <p className="muted small" style={{ margin: '12px 0 0' }}>

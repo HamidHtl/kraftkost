@@ -81,6 +81,7 @@ export interface Profile {
   goal: BodyGoal;
   targetWeight?: number; // Zielgewicht in kg
   pace?: number; // gewünschte Veränderung in kg pro Woche
+  targetDate?: string; // gewünschtes Zieldatum (YYYY-MM-DD), ersetzt das Tempo
 }
 
 export interface DailyGoals {

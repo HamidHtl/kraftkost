@@ -53,6 +53,10 @@ export interface CalPlan {
   limited: boolean;
   /** Tagesziel in kcal */
   kcal: number;
+  /** Gesamte kcal, die bis zum Zielgewicht ein- bzw. eingespart werden müssen */
+  totalKcal: number;
+  /** Das Tempo musste wegen eines Zieldatums angepasst werden */
+  fromDate: boolean;
 }
 
 /** Kalorienziel aus Profil, Zielgewicht und Tempo */
@@ -62,8 +66,16 @@ export function planOf(p: Profile): CalPlan {
   let delta: number = GOAL_DELTA[p.goal];
   let pace = 0;
   let limited = false;
+  let fromDate = false;
   if (p.goal !== 'keep') {
-    const want = p.pace ?? defaultPace(p.goal);
+    let want = p.pace ?? defaultPace(p.goal);
+    if (p.targetDate && p.targetWeight != null) {
+      const days = (new Date(p.targetDate).getTime() - Date.now()) / 86400000;
+      if (days >= 7) {
+        want = Math.abs(p.targetWeight - p.weight) / (days / 7);
+        fromDate = true;
+      }
+    }
     delta = Math.round(((want * KCAL_PER_KG) / 7 / 10)) * 10 * (p.goal === 'lose' ? -1 : 1);
     if (p.goal === 'lose') {
       // Defizit höchstens 25 % des Gesamtumsatzes und Tagesziel nicht unter dem Mindestwert
@@ -72,6 +84,11 @@ export function planOf(p: Profile): CalPlan {
         delta = -Math.round(maxDeficit / 10) * 10;
         limited = true;
       }
+    }
+    if (p.goal === 'gain' && delta > 700) {
+      // Aufbau: höchstens ca. 0,7 kg pro Woche, sonst wird es vor allem Fett
+      delta = 700;
+      limited = true;
     }
     pace = (Math.abs(delta) * 7) / KCAL_PER_KG;
   }
@@ -83,7 +100,8 @@ export function planOf(p: Profile): CalPlan {
     weeks = Math.ceil(diff / pace);
     date = new Date(Date.now() + weeks * 7 * 86400000);
   }
-  return { delta, pace, weeks, date, limited, kcal };
+  const totalKcal = p.goal !== 'keep' && p.targetWeight != null ? Math.round(Math.abs(p.targetWeight - p.weight) * KCAL_PER_KG) : 0;
+  return { delta, pace, weeks, date, limited, kcal, totalKcal, fromDate };
 }
 
 export function autoGoals(p: Profile, water: number): DailyGoals {
