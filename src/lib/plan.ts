@@ -76,22 +76,33 @@ export function scheme(e: Exercise, inp: Pick<PlanInput, 'trainGoal' | 'level' |
   const { trainGoal: g, level } = inp;
   const main = e.compound && e.equipment !== 'Körpergewicht';
   let sets: number, reps: string, rest: number;
+  let effort: string | undefined;
   if (g === 'strength') {
+    // ACSM: schwere Lasten (1–6 RM) mit 3–5 min Pause
     sets = main ? 4 : 3;
-    reps = main ? '4–6' : '6–10';
-    rest = main ? 150 : 90;
+    reps = main ? '3–6' : '6–10';
+    rest = main ? 180 : 120;
+    effort = '1–2 Wdh. Reserve';
   } else if (g === 'fatloss') {
     sets = 3;
     reps = '12–15';
     rest = main ? 45 : 35;
+    effort = '2–3 Wdh. Reserve';
   } else if (g === 'fitness') {
     sets = 3;
     reps = '10–15';
     rest = main ? 60 : 45;
+    effort = '2–3 Wdh. Reserve';
   } else {
+    // Muskelaufbau: Schwerpunkt 6–12 Wdh., 1–2 min Pause (längere Pausen sind bei großen Übungen eher besser)
     sets = main ? 4 : 3;
-    reps = '8–12';
-    rest = main ? 90 : 60;
+    reps = main ? '6–10' : '10–15';
+    rest = main ? 120 : 75;
+    effort = '1–2 Wdh. Reserve';
+  }
+  if (level === 'beginner') {
+    effort = '2–3 Wdh. Reserve';
+    if (g === 'strength' && main) reps = '6–8';
   }
   if (level === 'beginner') sets = Math.max(2, sets - 1);
   if (level === 'advanced' && main) sets += 1;
@@ -101,12 +112,13 @@ export function scheme(e: Exercise, inp: Pick<PlanInput, 'trainGoal' | 'level' |
     reps =
       g === 'strength' ? '6–10 langsam (3 s ab)' : g === 'fatloss' ? '15–20' : level === 'beginner' ? '8–12' : level === 'advanced' ? '15–20' : '10–15';
     if (g === 'strength') rest = 90;
+    else if (g === 'hypertrophy') rest = 60;
   }
   if (e.timed) {
     const seconds = level === 'beginner' ? 30 : level === 'advanced' ? 60 : 45;
     return { exerciseId: e.id, sets: Math.min(sets, 3), seconds, rest: Math.min(rest, 60) };
   }
-  return { exerciseId: e.id, sets, reps, rest };
+  return { exerciseId: e.id, sets, reps, rest, effort };
 }
 
 const itemMinutes = (it: PlanItem) => (it.sets * ((it.seconds ?? 40) + it.rest)) / 60 + 0.75;
@@ -167,7 +179,15 @@ function classic(plan: Plan, inp: PlanInput, pool: Exercise[], targets: BodyPart
   const budget = inp.duration - warmMin;
   const picked: { e: Exercise; it: PlanItem }[] = [];
   let used = 0;
-  const maxPerPart = targets.length === 1 ? 7 : targets.length === 2 ? 4 : 3;
+  const maxPerPart = targets.length === 1 ? 5 : targets.length === 2 ? 4 : 3;
+  // Pro Muskel höchstens ca. 12 harte Sätze pro Einheit: bei 2 Einheiten pro Woche sind das 12–20+ Sätze pro Woche
+  const CAP = 12;
+  const partSets = new Map<BodyPart, number>();
+  const add = (e: Exercise, it: PlanItem) => {
+    picked.push({ e, it });
+    used += itemMinutes(it);
+    partSets.set(e.target, (partSets.get(e.target) ?? 0) + it.sets);
+  };
   for (let round = 0; round < maxPerPart; round++) {
     let added = false;
     for (const q of queues) {
@@ -176,8 +196,8 @@ function classic(plan: Plan, inp: PlanInput, pool: Exercise[], targets: BodyPart
       const it = scheme(e, inp);
       const min = itemMinutes(it);
       if (used + min > budget + 2 && picked.length >= 3) continue;
-      picked.push({ e, it });
-      used += min;
+      if ((partSets.get(e.target) ?? 0) + it.sets > CAP + 2) continue;
+      add(e, it);
       added = true;
     }
     if (!added) break;
@@ -192,13 +212,14 @@ function classic(plan: Plan, inp: PlanInput, pool: Exercise[], targets: BodyPart
   for (const { e } of helpers) {
     if (used >= goal || picked.length >= 6) break;
     const it = scheme(e, inp);
-    picked.push({ e, it });
-    used += itemMinutes(it);
+    if ((partSets.get(e.target) ?? 0) + it.sets > CAP) continue;
+    add(e, it);
   }
   for (let extra = true; extra && used < goal; ) {
     extra = false;
     for (const x of picked) {
-      if (used >= goal || x.it.sets >= 5) continue;
+      if (used >= goal || x.it.sets >= 5 || (partSets.get(x.e.target) ?? 0) >= CAP) continue;
+      partSets.set(x.e.target, (partSets.get(x.e.target) ?? 0) + 1);
       used -= itemMinutes(x.it);
       x.it = { ...x.it, sets: x.it.sets + 1 };
       used += itemMinutes(x.it);
@@ -209,7 +230,25 @@ function classic(plan: Plan, inp: PlanInput, pool: Exercise[], targets: BodyPart
   // Große Verbundübungen zuerst, Bauch zum Schluss
   const weight = (e: Exercise) => (e.target === 'abs' ? 100 : 0) + (e.compound ? 0 : 50) + ORDER.indexOf(e.target);
   plan.items = picked.sort((a, b) => weight(a.e) - weight(b.e)).map((x) => x.it);
+  plan.estMinutes = Math.round(warmMin + used);
+  plan.tips = tips(inp, plan);
   return plan;
+}
+
+/** Hinweise, die zur Forschungslage passen (ACSM 2009/2026, Schoenfeld et al.) */
+function tips(inp: PlanInput, plan: Plan): string[] {
+  const t: string[] = [];
+  t.push(
+    inp.trainGoal === 'strength'
+      ? 'Beende jeden Satz mit 1–2 Wiederholungen Reserve. Bei schweren Sätzen sind 3 Minuten Pause sinnvoll.'
+      : 'Beende jeden Satz mit 1–2 Wiederholungen Reserve, also kurz vor dem Muskelversagen. Das bringt ähnlich viel Muskelwachstum wie bis zum Versagen.'
+  );
+  if (inp.place === 'gym') t.push('Schaffst du bei allen Sätzen die obere Wiederholungszahl, erhöhe beim nächsten Mal das Gewicht um ca. 2,5 kg.');
+  else t.push('Ohne Gewichte steigerst du über mehr Wiederholungen, langsameres Absenken (3 s) oder einbeinige Varianten.');
+  t.push('Trainiere jede Muskelgruppe mindestens 2× pro Woche. Insgesamt sind etwa 10–20 harte Sätze pro Muskel und Woche sinnvoll.');
+  if (plan.estMinutes && plan.estMinutes < plan.duration - 10)
+    t.push(`Der Plan dauert etwa ${plan.estMinutes} Min. Mehr Sätze pro Muskel in einer Einheit bringen kaum etwas. Wähle lieber mehr Körperteile, wenn du länger trainieren willst.`);
+  return t;
 }
 
 function circuit(plan: Plan, inp: PlanInput, pool: Exercise[], targets: BodyPart[], warmMin: number): Plan {
@@ -236,11 +275,17 @@ function circuit(plan: Plan, inp: PlanInput, pool: Exercise[], targets: BodyPart
     if ((wantBox && b < boxing.length) || s >= strength.length) chosen.push(boxing[b++]);
     else chosen.push(strength[s++]);
   }
-  const roundRest = 90;
+  const roundRest = 60; // wie im Boxen: 1 Minute zwischen den Runden
   const roundMin = (chosen.length * (work + rest) + roundRest) / 60;
   plan.rounds = Math.max(2, Math.min(8, Math.floor((inp.duration - warmMin) / roundMin)));
   plan.roundRest = roundRest;
   plan.items = chosen.map((e) => ({ exerciseId: e.id, sets: plan.rounds!, seconds: work, rest }));
+  plan.estMinutes = Math.round(warmMin + plan.rounds * roundMin);
+  plan.tips = [
+    'Gib in jeder Runde gleichmäßig Gas und halte die Technik sauber, auch wenn du müde wirst.',
+    'Mit der Zeit kannst du eine Runde mehr machen oder die Pausen um 5 Sekunden kürzen.',
+    'Für Schlagkraft und Ausdauer ist Schattenboxen und Seilspringen in 3-Minuten-Runden mit 1 Minute Pause üblich.'
+  ];
   return plan;
 }
 

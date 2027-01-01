@@ -237,6 +237,11 @@ export default function Training() {
                         ? `${it.seconds} s Arbeit · ${it.rest} s Pause`
                         : `${it.sets} × ${it.seconds ? it.seconds + ' s' : it.reps} · ${it.rest} s Pause`}
                     </div>
+                    {it.effort && plan.style === 'classic' && (
+                      <div className="meta" style={{ marginTop: 2 }}>
+                        Anstrengung: {it.effort}
+                      </div>
+                    )}
                   </button>
                   <button className="icon-btn filled" onClick={() => setSwap(i)} aria-label={`${e.name} tauschen`}>
                     <IconSwap size={20} />
@@ -245,6 +250,16 @@ export default function Training() {
               );
             })}
           </div>
+          {!!plan.tips?.length && (
+            <div className="card" style={{ marginTop: 12 }}>
+              <h3 style={{ marginBottom: 6 }}>So trainierst du richtig{plan.estMinutes ? ` · ca. ${plan.estMinutes} Min.` : ''}</h3>
+              <ul className="muted small" style={{ margin: 0, paddingLeft: 18, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                {plan.tips.map((x) => (
+                  <li key={x}>{x}</li>
+                ))}
+              </ul>
+            </div>
+          )}
           {plan.style === 'circuit' && (
             <p className="muted small center">
               {plan.rounds} Runden, {plan.roundRest} s Pause zwischen den Runden.

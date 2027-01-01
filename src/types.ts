@@ -137,6 +137,7 @@ export interface PlanItem {
   reps?: string; // "8–10"
   seconds?: number; // Arbeitszeit (Zirkel / Halteübungen)
   rest: number; // Pause in s
+  effort?: string; // Anstrengung, z. B. "1–2 Wdh. Reserve"
 }
 
 export interface Plan {
@@ -152,6 +153,8 @@ export interface Plan {
   items: PlanItem[];
   skipped: string[]; // Namen, die wegen "Schonen" ausgelassen wurden
   emptyParts?: BodyPart[]; // Körperteile ohne passende Übung
+  tips?: string[]; // Hinweise zum richtigen Training
+  estMinutes?: number; // geschätzte Dauer inkl. Aufwärmen
 }
 
 export interface SetLog {
