@@ -284,4 +284,6 @@ hr.sep { border: 0; border-top: 1px solid var(--line); margin: 14px 0; }
 /* Produktfotos */
 .fthumb { width: 56px; height: 56px; flex: 0 0 56px; border-radius: 14px; overflow: hidden; background: var(--card2); border: 1px solid var(--line); display: inline-flex; align-items: center; justify-content: center; color: var(--muted); font-weight: 700; font-size: 20px; }
 .fthumb img { width: 100%; height: 100%; object-fit: contain; background: #fff; }
+.fthumb.icon { font-size: 28px; font-weight: 400; background: var(--accent-soft, var(--card2)); }
+.fthumb.icon.lg { font-size: 52px; }
 .fthumb.lg { width: 96px; height: 96px; flex-basis: 96px; border-radius: 18px; }

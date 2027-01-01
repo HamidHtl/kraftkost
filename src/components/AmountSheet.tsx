@@ -1,8 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db';
 import { Sheet, Seg, Stepper } from './UI';
 import FoodThumb from './FoodThumb';
+import { findPhoto } from '../lib/online';
+import { invalidateFoods } from '../lib/foods';
 import { IconStar, IconTrash } from './Icons';
 import { amountLabel, fmt, nutrientsOf, portionGrams, portionName, refLabel } from '../lib/calc';
 import { MEALS, type AmountUnit, type Food, type Meal } from '../types';
@@ -29,6 +31,27 @@ export default function AmountSheet({
   const [unit, setUnit] = useState<AmountUnit>(initial.unit);
   const [meal, setMeal] = useState<Meal>(initialMeal);
   const isFav = useLiveQuery(async () => !!(await db.favorites.get(food.id)), [food.id]);
+
+  // Eingebaute Markenprodukte haben kein Foto: einmalig online suchen und merken
+  const [photo, setPhoto] = useState<string | undefined>(food.img);
+  useEffect(() => {
+    if (food.img || food.custom || food.imgTried || !(food.brand || food.store) || !navigator.onLine) return;
+    const ctrl = new AbortController();
+    findPhoto(food, ctrl.signal)
+      .then(async (url) => {
+        if (ctrl.signal.aborted) return;
+        await db.foods.update(food.id, url ? { img: url } : { imgTried: 1 });
+        if (url) {
+          setPhoto(url);
+          invalidateFoods();
+        }
+      })
+      .catch(() => {
+        /* offline oder gesperrt: beim nächsten Mal wieder versuchen */
+      });
+    return () => ctrl.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [food.id]);
 
   const pg = portionGrams(food);
   const hasPortion = food.ref === 'Stück' || food.ref === 'Portion' || !!pg;
@@ -59,11 +82,9 @@ export default function AmountSheet({
       }
       onClose={onClose}
     >
-      {food.img && (
-        <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 12 }}>
-          <FoodThumb food={food} large />
-        </div>
-      )}
+      <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 12 }}>
+        <FoodThumb food={food} img={photo} large />
+      </div>
       <div className="row" style={{ marginTop: -6, marginBottom: 12 }}>
         <span className="muted small grow">
           {[food.store, food.brand !== food.store ? food.brand : null, refLabel(food)].filter(Boolean).join(' · ')}

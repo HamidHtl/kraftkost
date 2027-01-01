@@ -27,6 +27,7 @@ export interface Food {
   barcode?: string;
   custom?: 1; // selbst angelegt (1 statt true, damit IndexedDB es indizieren kann)
   img?: string; // Produktfoto (URL), z. B. von Open Food Facts
+  imgTried?: 1; // Foto-Suche lief schon (ohne Treffer)
   cached?: 1; // aus Open Food Facts geholt (Suche/Scan) und lokal zwischengespeichert
   aliases?: string[]; // Suchbegriffe
   fav?: 1; // häufiges Lebensmittel -> in der Suche weiter oben

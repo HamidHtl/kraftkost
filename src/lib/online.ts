@@ -210,6 +210,26 @@ export async function searchOnline(query: string, signal?: AbortSignal): Promise
     .map((x) => x.food);
 }
 
+/**
+ * Foto zu einem eingebauten Markenprodukt suchen (nur wenn Name und Marke sicher passen).
+ * Gibt undefined zurück, wenn nichts Passendes gefunden wurde.
+ */
+export async function findPhoto(food: Food, signal?: AbortSignal): Promise<string | undefined> {
+  const words = norm(food.name)
+    .split(' ')
+    .filter((w) => w.length >= 3 && !/^\d+$/.test(w));
+  if (!words.length) return undefined;
+  const brand = food.brand && !/^(spar|billa|hofer|s budget|clever)$/i.test(food.brand) ? food.brand : '';
+  const list = await searchOnline(`${brand} ${food.name}`.trim(), signal);
+  const hit = list.find((c) => {
+    if (!c.img) return false;
+    const hay = norm(`${c.brand ?? ''} ${c.name}`);
+    if (!words.every((w) => hay.includes(w))) return false;
+    return !brand || hay.includes(norm(brand).split(' ')[0]);
+  });
+  return hit?.img;
+}
+
 /** Gültige Barcode-Prüfziffer (EAN-8, UPC-A, EAN-13, GTIN-14) */
 export function isValidGtin(code: string): boolean {
   if (!/^\d+$/.test(code) || ![8, 12, 13, 14].includes(code.length)) return false;
