@@ -14,6 +14,12 @@ export interface WeightEntry {
   date: string;
   kg: number;
 }
+export interface Photo {
+  id?: number;
+  date: string;
+  data: string; // verkleinertes JPEG als Data-URL
+  createdAt: number;
+}
 export interface Favorite {
   foodId: string;
   addedAt: number;
@@ -33,6 +39,7 @@ class AppDB extends Dexie {
   workouts!: Table<Workout, number>;
   lastSets!: Table<LastSets, string>;
   weights!: Table<WeightEntry, string>;
+  photos!: Table<Photo, number>;
 
   constructor() {
     super('kraftkost');
@@ -46,6 +53,7 @@ class AppDB extends Dexie {
       lastSets: 'exerciseId'
     });
     this.version(2).stores({ weights: 'date' });
+    this.version(3).stores({ photos: '++id, date' });
   }
 }
 

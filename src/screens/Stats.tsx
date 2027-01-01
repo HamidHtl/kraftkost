@@ -7,6 +7,7 @@ import { applyWeight, fmt, planOf } from '../lib/calc';
 import { buildDays, fmtDuration, STATUS_LABEL, WEEKDAYS, weekStart, type Day, type DayStatus } from '../lib/stats';
 import { Bar, Seg, Sheet, useToast } from '../components/UI';
 import { IconLeft, IconRight } from '../components/Icons';
+import Photos from '../components/Photos';
 
 type Mode = 'week' | 'month' | 'year';
 
@@ -359,6 +360,8 @@ export default function Stats() {
           {trainCard}
         </>
       )}
+
+      <Photos />
 
       {weightOpen && (
         <Sheet title="Gewicht eintragen" onClose={() => setWeightOpen(false)}>

@@ -15,7 +15,8 @@ export async function exportBackup() {
     customFoods: await db.foods.where('custom').equals(1).toArray(),
     workouts: await db.workouts.toArray(),
     lastSets: await db.lastSets.toArray(),
-    weights: await db.weights.toArray()
+    weights: await db.weights.toArray(),
+    photos: await db.photos.toArray()
   };
   const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
   const name = `kraftkost-backup-${new Date().toISOString().slice(0, 10)}.json`;
@@ -53,7 +54,7 @@ export async function importBackup(file: File) {
   }
   if (data?.format !== FORMAT) throw new Error('Das ist kein Kraftkost-Backup.');
 
-  await db.transaction('rw', [db.kv, db.entries, db.water, db.favorites, db.foods, db.workouts, db.lastSets, db.weights], async () => {
+  await db.transaction('rw', [db.kv, db.entries, db.water, db.favorites, db.foods, db.workouts, db.lastSets, db.weights, db.photos], async () => {
     const keepFoodVersion = await db.kv.get('foodDbVersion');
     await Promise.all([
       db.kv.clear(),
@@ -63,6 +64,7 @@ export async function importBackup(file: File) {
       db.workouts.clear(),
       db.lastSets.clear(),
       db.weights.clear(),
+      db.photos.clear(),
       db.foods.where('custom').equals(1).delete()
     ]);
     await db.kv.bulkPut((data.kv ?? []).filter((r: any) => r.key !== 'foodDbVersion'));
@@ -74,6 +76,7 @@ export async function importBackup(file: File) {
     await db.workouts.bulkAdd(data.workouts ?? []);
     await db.lastSets.bulkPut(data.lastSets ?? []);
     await db.weights.bulkPut(data.weights ?? []);
+    await db.photos.bulkAdd(data.photos ?? []);
   });
   return {
     entries: (data.entries ?? []).length,
