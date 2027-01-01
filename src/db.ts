@@ -10,6 +10,10 @@ export interface WaterDay {
   date: string;
   glasses: number;
 }
+export interface WeightEntry {
+  date: string;
+  kg: number;
+}
 export interface Favorite {
   foodId: string;
   addedAt: number;
@@ -28,6 +32,7 @@ class AppDB extends Dexie {
   kv!: Table<KV, string>;
   workouts!: Table<Workout, number>;
   lastSets!: Table<LastSets, string>;
+  weights!: Table<WeightEntry, string>;
 
   constructor() {
     super('kraftkost');
@@ -40,6 +45,7 @@ class AppDB extends Dexie {
       workouts: '++id, date, startedAt',
       lastSets: 'exerciseId'
     });
+    this.version(2).stores({ weights: 'date' });
   }
 }
 

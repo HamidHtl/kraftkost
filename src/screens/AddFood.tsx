@@ -7,6 +7,7 @@ import { defaultAmount, fmt, listKcal, refLabel } from '../lib/calc';
 import { useBackClose, useToast } from '../components/UI';
 import { IconBack, IconBarcode, IconClose, IconPlus, IconSearch, IconStar, IconClock, IconEdit } from '../components/Icons';
 import AmountSheet from '../components/AmountSheet';
+import FoodThumb from '../components/FoodThumb';
 import CustomFoodSheet from '../components/CustomFoodSheet';
 import { MEALS, type AmountUnit, type Food, type Meal } from '../types';
 
@@ -303,20 +304,25 @@ function FoodList({ foods, onPick, onQuick }: { foods: Food[]; onPick: (f: Food)
         return (
           <div className="list-row" key={f.id} style={{ paddingRight: 8 }}>
             <button className="grow" style={{ textAlign: 'left', minHeight: 44 }} onClick={() => onPick(f)}>
-              <div className="title" style={{ lineHeight: 1.3 }}>
-                {f.name}
-                {f.custom && (
-                  <>
-                    {' '}
-                    <IconEdit size={14} style={{ color: 'var(--muted)', verticalAlign: -2 }} />
-                  </>
-                )}
-              </div>
-              <div className="meta" style={{ marginTop: 3, display: 'flex', flexWrap: 'wrap', gap: '4px 8px', alignItems: 'center' }}>
-                {f.store && <span className="tag">{f.store}</span>}
-                {!f.store && f.brand && <span className="tag">{f.brand}</span>}
-                {f.category === 'Gerichte' && <span className="tag">Gericht</span>}
-                <span>{refLabel(f)}</span>
+              <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+                <FoodThumb food={f} />
+                <div className="grow">
+                <div className="title" style={{ lineHeight: 1.3 }}>
+                  {f.name}
+                  {f.custom && (
+                    <>
+                      {' '}
+                      <IconEdit size={14} style={{ color: 'var(--muted)', verticalAlign: -2 }} />
+                    </>
+                  )}
+                </div>
+                <div className="meta" style={{ marginTop: 3, display: 'flex', flexWrap: 'wrap', gap: '4px 8px', alignItems: 'center' }}>
+                  {f.store && <span className="tag">{f.store}</span>}
+                  {!f.store && f.brand && <span className="tag">{f.brand}</span>}
+                  {f.category === 'Gerichte' && <span className="tag">Gericht</span>}
+                  <span>{refLabel(f)}</span>
+                </div>
+                </div>
               </div>
               <div className="nut4">
                 <Nut k="kcal" text={`${ca}${fmt(n.kcal)}`} color="var(--text)" big />

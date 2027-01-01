@@ -106,6 +106,7 @@ interface Indexed {
   food: Food;
   tokens: string[];
   full: string;
+  compact: string; // ohne Leerzeichen, damit "redbull" auch "Red Bull" findet
 }
 let index: Indexed[] | null = null;
 const listeners = new Set<() => void>();
@@ -124,7 +125,7 @@ export async function getIndex(): Promise<Indexed[]> {
   index = foods.map((food) => {
     const text = [food.name, food.brand, food.store, food.category, ...(food.aliases ?? [])].filter(Boolean).join(' ');
     const full = norm(text);
-    return { food, full, tokens: full.split(' ').filter(Boolean) };
+    return { food, full, compact: full.replace(/ /g, ''), tokens: full.split(' ').filter(Boolean) };
   });
   return index;
 }
@@ -264,6 +265,7 @@ export function search(idx: Indexed[], query: string, opt: SearchOptions = {}): 
     let ok = true;
     for (const q of qTokens) {
       let ts = tokenScore(q, it.tokens, it.full);
+      if (!ts && q.length >= 4 && it.compact.includes(q)) ts = 3;
       if (!ts && SYN[q]) for (const alt of SYN[q]) ts = Math.max(ts, tokenScore(alt, it.tokens, it.full) - 1);
       if (!ts) {
         ok = false;

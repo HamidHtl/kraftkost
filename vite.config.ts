@@ -35,7 +35,19 @@ export default defineConfig({
         // nur lateinische Schrift-Teile offline vorhalten
         globIgnores: ['**/*cyrillic*', '**/*greek*', '**/*vietnamese*'],
         maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
-        navigateFallback: BASE + 'index.html'
+        navigateFallback: BASE + 'index.html',
+        // Produktfotos einmal geladen auch offline anzeigen
+        runtimeCaching: [
+          {
+            urlPattern: /^https:\/\/images\.openfoodfacts\.org\/.*/i,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'produktfotos',
+              expiration: { maxEntries: 400, maxAgeSeconds: 60 * 60 * 24 * 60 },
+              cacheableResponse: { statuses: [0, 200] }
+            }
+          }
+        ]
       }
     })
   ]

@@ -1,16 +1,18 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { IconDumbbell, IconFood, IconTarget } from './components/Icons';
+import { IconDumbbell, IconFood, IconStats, IconTarget } from './components/Icons';
 import Nutrition from './screens/Nutrition';
 import { ensureFoodDb } from './lib/foods';
 import { useToast } from './components/UI';
 
 const Training = lazy(() => import('./screens/Training'));
 const Goals = lazy(() => import('./screens/Goals'));
+const Stats = lazy(() => import('./screens/Stats'));
 
-type Tab = 'food' | 'train' | 'goals';
+type Tab = 'food' | 'train' | 'stats' | 'goals';
 const TABS: { id: Tab; label: string; Icon: typeof IconFood }[] = [
   { id: 'food', label: 'Ernährung', Icon: IconFood },
   { id: 'train', label: 'Training', Icon: IconDumbbell },
+  { id: 'stats', label: 'Statistik', Icon: IconStats },
   { id: 'goals', label: 'Ziele', Icon: IconTarget }
 ];
 
@@ -35,6 +37,7 @@ export default function App() {
       <Suspense fallback={<div className="screen" />}>
         {tab === 'food' && <Nutrition />}
         {tab === 'train' && <Training />}
+        {tab === 'stats' && <Stats />}
         {tab === 'goals' && <Goals />}
       </Suspense>
       <nav className="tabbar" aria-label="Hauptnavigation">

@@ -170,3 +170,9 @@ export const IconSkip = (p: P) => (
     <path d="M5 5l10 7-10 7zM19 5v14" />
   </Svg>
 );
+
+export const IconStats = (p: P) => (
+  <Svg {...p}>
+    <path d="M5 20V10M12 20V4M19 20v-7" />
+  </Svg>
+);

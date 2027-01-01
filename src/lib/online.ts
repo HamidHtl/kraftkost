@@ -9,6 +9,8 @@ import type { Food } from '../types';
  */
 
 const FIELDS = 'code,product_name,product_name_de,brands,nutriments,serving_quantity,quantity,countries_tags';
+const FIELDS_IMG = FIELDS + ',image_front_small_url,image_small_url,image_url,images';
+let imgFields = true; // merkt sich, ob die Suche die Bild-Felder akzeptiert
 
 const EUROPE = [
   'austria', 'germany', 'switzerland', 'liechtenstein', 'italy', 'france', 'spain', 'portugal', 'netherlands',
@@ -42,6 +44,23 @@ function volumeMl(q: string): number | null {
   if (!m) return null;
   const v = parseFloat(m[1]);
   return Math.round(m[2] === 'l' ? v * 1000 : m[2] === 'cl' ? v * 10 : v);
+}
+
+/** Produktfoto-URL aus den Feldern (oder aus den Bild-Daten zusammengesetzt) */
+function imageOf(p: any, code: string): string | undefined {
+  const u = p?.image_front_small_url || p?.image_small_url || p?.image_front_url || p?.image_url;
+  if (typeof u === 'string' && u.startsWith('http')) return u.replace('http://', 'https://');
+  const imgs = p?.images;
+  if (imgs && typeof imgs === 'object') {
+    const keys = Object.keys(imgs).filter((k) => k.startsWith('front_'));
+    const key = ['front_de', 'front_en'].find((k) => keys.includes(k)) ?? keys[0];
+    const rev = key && imgs[key]?.rev;
+    if (rev) {
+      const path = code.length > 8 ? code.padStart(13, '0').replace(/^(\d{3})(\d{3})(\d{3})(\d*)$/, '$1/$2/$3/$4') : code;
+      return `https://images.openfoodfacts.org/images/products/${path}/${key}.${rev}.200.jpg`;
+    }
+  }
+  return undefined;
 }
 
 /** Open-Food-Facts-Produkt -> Food (null, wenn keine Kalorien bekannt sind) */
@@ -95,6 +114,7 @@ export function offToFood(p: any, code: string): Food | null {
     fetched: isoDate(),
     approx: n['sugars_100g'] == null || n['salt_100g'] == null,
     barcode: code,
+    img: imageOf(p, code),
     cached: 1
   };
 }
@@ -130,37 +150,62 @@ function mapList(list: any[]): { food: Food; rank: number }[] {
   return out;
 }
 
-/** Produktsuche in ganz Europa (Österreich zuerst, dann DACH, dann übriges Europa) */
+/** Wie gut passt ein Treffer zur Suche? null = passt nicht. */
+function relevance(f: Food, qTokens: string[]): number | null {
+  const hay = norm(`${f.brand ?? ''} ${f.name}`);
+  const tokens = hay.split(' ').filter(Boolean);
+  const compact = hay.replace(/ /g, '');
+  let s = 0;
+  for (const q of qTokens) {
+    if (tokens.includes(q)) s += 4;
+    else if (tokens.some((t) => t.startsWith(q))) s += 3;
+    else if (hay.includes(q)) s += 1.5;
+    else if (q.length >= 4 && compact.includes(q)) s += 1;
+    else return null;
+  }
+  if (qTokens.length > 1 && compact.includes(qTokens.join(''))) s += 3;
+  const first = qTokens[0] ?? '';
+  if (norm(f.name).startsWith(first) || norm(f.brand ?? '').startsWith(first)) s += 2;
+  return s - hay.length / 80;
+}
+
+/** Produktsuche in ganz Europa, nach Treffsicherheit sortiert (bei Gleichstand Österreich zuerst) */
 export async function searchOnline(query: string, signal?: AbortSignal): Promise<Food[]> {
   const q = query.trim();
+  const qTokens = norm(q).split(' ').filter(Boolean);
   const enc = encodeURIComponent(q);
-  const fields = encodeURIComponent(FIELDS);
-  let found: { food: Food; rank: number }[] = [];
-
-  // 1) Search-a-licious (schnell, mit Länderfilter), 2) gleiche Suche ohne Filter
   const filter = EUROPE.map((c) => `"en:${c}"`).join(' OR ');
-  const tries = [
-    `https://search.openfoodfacts.org/search?q=${encodeURIComponent(`${q} AND countries_tags:(${filter})`)}&page_size=40&fields=${fields}&langs=de`,
-    `https://search.openfoodfacts.org/search?q=${enc}&page_size=50&fields=${fields}&langs=de`
-  ];
-  for (const url of tries) {
-    try {
-      const data = await getJson(url, signal);
-      found = mapList(data?.hits ?? data?.products ?? []);
-      if (found.length) break;
-    } catch (e) {
-      if (signal?.aborted) throw e;
+
+  const fetchHits = async (filtered: boolean) => {
+    const query = filtered ? `${q} AND countries_tags:(${filter})` : q;
+    for (const img of imgFields ? [true, false] : [false]) {
+      const url = `https://search.openfoodfacts.org/search?q=${encodeURIComponent(query)}&page_size=${filtered ? 40 : 50}&fields=${encodeURIComponent(img ? FIELDS_IMG : FIELDS)}&langs=de`;
+      try {
+        const data = await getJson(url, signal);
+        if (!img) imgFields = false;
+        return mapList(data?.hits ?? data?.products ?? []);
+      } catch (e) {
+        if (signal?.aborted) throw e;
+      }
     }
-  }
-  // 3) Ältere Such-API als Reserve
+    return [];
+  };
+
+  let found = await fetchHits(true);
+  if (!found.length) found = await fetchHits(false);
+  // Reserve: ältere Such-API
   if (!found.length) {
-    const url = `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${enc}&search_simple=1&action=process&json=1&page_size=50&lc=de&sort_by=unique_scans_n&fields=${fields}`;
+    const url = `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${enc}&search_simple=1&action=process&json=1&page_size=60&lc=de&sort_by=unique_scans_n&fields=${encodeURIComponent(FIELDS_IMG)}`;
     const data = await getJson(url, signal, 12000);
     found = mapList(data?.products ?? []);
   }
-  return found
-    .map((x, i) => ({ ...x, i }))
-    .sort((a, b) => a.rank - b.rank || a.i - b.i)
+
+  const scored = found
+    .map((x, i) => ({ ...x, i, rel: relevance(x.food, qTokens) }))
+    .filter((x) => x.rel != null);
+  const list = scored.length ? scored : found.slice(0, 10).map((x, i) => ({ ...x, i, rel: 0 }));
+  return list
+    .sort((a, b) => (b.rel! - b.rank * 0.6) - (a.rel! - a.rank * 0.6) || a.i - b.i)
     .slice(0, 40)
     .map((x) => x.food);
 }
@@ -190,7 +235,7 @@ export async function lookupBarcode(code: string, signal?: AbortSignal): Promise
   for (const c of variants) {
     try {
       const data = await getJson(
-        `https://world.openfoodfacts.org/api/v2/product/${c}.json?fields=${encodeURIComponent(FIELDS)}`,
+        `https://world.openfoodfacts.org/api/v2/product/${c}.json?fields=${encodeURIComponent(FIELDS_IMG)}`,
         signal
       );
       const food = data?.product ? offToFood(data.product, c) : null;

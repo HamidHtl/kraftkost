@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db';
 import { Sheet, Seg, Stepper } from './UI';
+import FoodThumb from './FoodThumb';
 import { IconStar, IconTrash } from './Icons';
 import { amountLabel, fmt, nutrientsOf, portionGrams, portionName, refLabel } from '../lib/calc';
 import { MEALS, type AmountUnit, type Food, type Meal } from '../types';
@@ -58,6 +59,11 @@ export default function AmountSheet({
       }
       onClose={onClose}
     >
+      {food.img && (
+        <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 12 }}>
+          <FoodThumb food={food} large />
+        </div>
+      )}
       <div className="row" style={{ marginTop: -6, marginBottom: 12 }}>
         <span className="muted small grow">
           {[food.store, food.brand !== food.store ? food.brand : null, refLabel(food)].filter(Boolean).join(' · ')}
