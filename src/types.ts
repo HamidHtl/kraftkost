@@ -79,6 +79,8 @@ export interface Profile {
   sex: Sex;
   activity: number; // PAL-Faktor
   goal: BodyGoal;
+  targetWeight?: number; // Zielgewicht in kg
+  pace?: number; // gewünschte Veränderung in kg pro Woche
 }
 
 export interface DailyGoals {
@@ -155,6 +157,7 @@ export interface Plan {
   emptyParts?: BodyPart[]; // Körperteile ohne passende Übung
   tips?: string[]; // Hinweise zum richtigen Training
   estMinutes?: number; // geschätzte Dauer inkl. Aufwärmen
+  split?: { id: string; label: string; day: string }; // Trainingsprogramm, z. B. Push/Pull/Beine
 }
 
 export interface SetLog {

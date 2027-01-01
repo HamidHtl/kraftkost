@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db';
 import { useSettings } from '../lib/useSettings';
-import { ACTIVITY, autoGoals, bmr, fmt, tdee, GOAL_DELTA } from '../lib/calc';
+import { ACTIVITY, autoGoals, bmr, fmt, tdee, planOf, goalFor, defaultPace, PACES } from '../lib/calc';
 import { exportBackup, importBackup } from '../lib/backup';
 import { Seg, Stepper, useToast, Sheet } from '../components/UI';
 import { IconDownload, IconUpload, IconInfo } from '../components/Icons';
@@ -162,8 +162,42 @@ export default function Goals() {
           { value: 'keep', label: 'Halten' },
           { value: 'gain', label: 'Aufbauen' }
         ]}
-        onChange={(v) => setProfile({ goal: v })}
+        onChange={(v) =>
+          setProfile(
+            v === 'keep'
+              ? { goal: v, targetWeight: p.weight, pace: undefined }
+              : { goal: v, targetWeight: Math.round((p.weight + (v === 'lose' ? -5 : 3)) * 2) / 2, pace: defaultPace(v) }
+          )
+        }
       />
+
+      {p.goal !== 'keep' && (
+        <div className="card tight" style={{ marginTop: 12 }}>
+          <div className="stepper-row">
+            <span className="grow">Zielgewicht</span>
+            <Stepper
+              value={p.targetWeight ?? p.weight}
+              step={0.5}
+              min={30}
+              max={300}
+              decimals={1}
+              unit="kg"
+              onChange={(v) => {
+                const g = goalFor(p.weight, v);
+                setProfile({ targetWeight: v, goal: g, pace: g === 'keep' ? undefined : p.pace ?? defaultPace(g) });
+              }}
+            />
+          </div>
+          <div className="stepper-row" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 6, paddingBottom: 12 }}>
+            <span className="muted small">Tempo</span>
+            <Seg
+              value={String(p.pace ?? defaultPace(p.goal))}
+              options={PACES[p.goal].map((x) => ({ value: String(x.value), label: `${x.label} · ${fmt(x.value, 2)} kg/Wo.` }))}
+              onChange={(v) => setProfile({ pace: Number(v) })}
+            />
+          </div>
+        </div>
+      )}
 
       <div className="card" style={{ marginTop: 12 }}>
         <div className="grid3">
@@ -182,11 +216,32 @@ export default function Goals() {
             <span className="l">Tagesziel</span>
           </div>
         </div>
-        <p className="muted small" style={{ margin: '12px 0 0' }}>
-          Grundumsatz nach Mifflin-St Jeor, Gesamtumsatz = Grundumsatz × Aktivität.
-          {s.mode === 'auto' &&
-            ` Tagesziel = Gesamtumsatz ${GOAL_DELTA[p.goal] >= 0 ? '+' : '−'} ${Math.abs(GOAL_DELTA[p.goal])} kcal, Protein 1,8 g pro kg, Fett 28 % der Kalorien.`}
-        </p>
+        {(() => {
+          const c = planOf(p);
+          return (
+            <>
+              {p.goal !== 'keep' && c.weeks != null && c.date && (
+                <p style={{ margin: '12px 0 0' }}>
+                  <b>
+                    {fmt(p.weight, 1)} → {fmt(p.targetWeight ?? p.weight, 1)} kg
+                  </b>{' '}
+                  in ca. {c.weeks} Wochen, etwa bis {c.date.toLocaleDateString('de-AT', { day: 'numeric', month: 'long', year: 'numeric' })}. Dafür{' '}
+                  isst du {fmt(Math.abs(c.delta))} kcal {c.delta < 0 ? 'weniger' : 'mehr'} als du verbrauchst.
+                </p>
+              )}
+              {c.limited && (
+                <p className="small" style={{ margin: '8px 0 0', color: 'var(--warn, #b45309)' }}>
+                  Das gewählte Tempo wäre zu hart. Das Defizit ist auf 25 % deines Verbrauchs begrenzt, damit du nicht zu wenig isst. Es dauert deshalb etwas länger.
+                </p>
+              )}
+              <p className="muted small" style={{ margin: '12px 0 0' }}>
+                Grundumsatz nach Mifflin-St Jeor, Gesamtumsatz = Grundumsatz × Aktivität. 1 kg Körpergewicht entspricht etwa 7.700 kcal. Das ist eine Faustregel, der Körper passt sich mit der Zeit an.
+                {s.mode === 'auto' &&
+                  ` Tagesziel = Gesamtumsatz ${c.delta >= 0 ? '+' : '−'} ${fmt(Math.abs(c.delta))} kcal, Protein 1,8 g pro kg, Fett 28 % der Kalorien.`}
+              </p>
+            </>
+          );
+        })()}
       </div>
 
       <h2>Tagesziele</h2>

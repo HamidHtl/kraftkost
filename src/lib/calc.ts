@@ -20,8 +20,74 @@ export function tdee(p: Profile) {
 
 export const GOAL_DELTA = { lose: -500, keep: 0, gain: 250 } as const;
 
+/** kcal pro kg Körpergewicht (Faustregel, in der Praxis nur eine Näherung) */
+const KCAL_PER_KG = 7700;
+
+export const PACES: Record<'lose' | 'gain', { value: number; label: string }[]> = {
+  lose: [
+    { value: 0.25, label: 'Langsam' },
+    { value: 0.5, label: 'Normal' },
+    { value: 0.75, label: 'Schnell' }
+  ],
+  gain: [
+    { value: 0.15, label: 'Langsam' },
+    { value: 0.25, label: 'Normal' },
+    { value: 0.4, label: 'Schnell' }
+  ]
+};
+export const defaultPace = (g: 'lose' | 'gain') => PACES[g][1].value;
+
+/** Richtung aus Gewicht und Zielgewicht */
+export function goalFor(weight: number, target: number): 'lose' | 'keep' | 'gain' {
+  return target < weight - 0.4 ? 'lose' : target > weight + 0.4 ? 'gain' : 'keep';
+}
+
+export interface CalPlan {
+  /** kcal-Anpassung pro Tag gegenüber dem Gesamtumsatz */
+  delta: number;
+  /** tatsächliche Veränderung in kg pro Woche (nach Begrenzung) */
+  pace: number;
+  weeks: number | null;
+  date: Date | null;
+  /** Tempo wurde aus Sicherheitsgründen gebremst */
+  limited: boolean;
+  /** Tagesziel in kcal */
+  kcal: number;
+}
+
+/** Kalorienziel aus Profil, Zielgewicht und Tempo */
+export function planOf(p: Profile): CalPlan {
+  const t = tdee(p);
+  const floor = p.sex === 'm' ? 1500 : 1200;
+  let delta: number = GOAL_DELTA[p.goal];
+  let pace = 0;
+  let limited = false;
+  if (p.goal !== 'keep') {
+    const want = p.pace ?? defaultPace(p.goal);
+    delta = Math.round(((want * KCAL_PER_KG) / 7 / 10)) * 10 * (p.goal === 'lose' ? -1 : 1);
+    if (p.goal === 'lose') {
+      // Defizit höchstens 25 % des Gesamtumsatzes und Tagesziel nicht unter dem Mindestwert
+      const maxDeficit = Math.max(0, Math.min(Math.round(t * 0.25), t - floor));
+      if (-delta > maxDeficit) {
+        delta = -Math.round(maxDeficit / 10) * 10;
+        limited = true;
+      }
+    }
+    pace = (Math.abs(delta) * 7) / KCAL_PER_KG;
+  }
+  const kcal = Math.max(1200, Math.round((t + delta) / 10) * 10);
+  let weeks: number | null = null;
+  let date: Date | null = null;
+  if (p.targetWeight != null && p.goal !== 'keep' && pace > 0) {
+    const diff = Math.abs(p.targetWeight - p.weight);
+    weeks = Math.ceil(diff / pace);
+    date = new Date(Date.now() + weeks * 7 * 86400000);
+  }
+  return { delta, pace, weeks, date, limited, kcal };
+}
+
 export function autoGoals(p: Profile, water: number): DailyGoals {
-  const kcal = Math.max(1200, Math.round((tdee(p) + GOAL_DELTA[p.goal]) / 10) * 10);
+  const kcal = planOf(p).kcal;
   const protein = Math.round(p.weight * 1.8);
   const fat = Math.round((kcal * 0.28) / 9);
   const carbs = Math.max(0, Math.round((kcal - protein * 4 - fat * 9) / 4));

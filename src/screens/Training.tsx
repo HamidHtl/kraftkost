@@ -10,6 +10,7 @@ import WorkoutScreen from './Workout';
 import ExerciseDemo from '../components/ExerciseDemo';
 import Thumb from '../components/Thumb';
 import Library from './Library';
+import { nextDay, splitsFor } from '../lib/splits';
 import type { BodyPart, Joint, Plan, Place, Style, Workout } from '../types';
 
 interface Choice {
@@ -18,6 +19,8 @@ interface Choice {
   parts: BodyPart[];
   duration: number;
   spare: Joint[];
+  split?: string; // Programm-ID, leer = frei wählen
+  splitDay?: number; // gewählter Tag im Programm
 }
 const DEFAULT_CHOICE: Choice = { place: 'gym', style: 'classic', parts: ['full'], duration: 45, spare: [] };
 
@@ -58,10 +61,25 @@ export default function Training() {
     db.kv.put({ key: 'trainChoice', value: choiceRef.current });
   };
   const savePlan = (p: Plan) => db.kv.put({ key: 'plan', value: { date: isoDate(), plan: p } });
-  const input = (): PlanInput => ({ ...choiceRef.current!, trainGoal: settings.trainGoal, level: settings.level });
+  const activeSplit = (c: Choice) => (c.style === 'classic' ? splitsFor(c.place).find((x) => x.id === c.split) : undefined);
+  const suggestedDay = (sp: NonNullable<ReturnType<typeof activeSplit>>) => {
+    const last = (history ?? []).find((w) => w.plan.split?.id === sp.id);
+    return nextDay(sp, last?.plan.split?.day);
+  };
+  const input = (): PlanInput => {
+    const c = choiceRef.current!;
+    const sp = activeSplit(c);
+    const day = sp ? sp.plan[Math.min(c.splitDay ?? suggestedDay(sp), sp.plan.length - 1)] : undefined;
+    return { ...c, parts: day ? day.parts : c.parts, strict: !!day, trainGoal: settings.trainGoal, level: settings.level };
+  };
 
   const create = async () => {
     const p = generatePlan(input());
+    const sp = activeSplit(choiceRef.current!);
+    if (sp) {
+      const day = sp.plan[Math.min(choiceRef.current!.splitDay ?? suggestedDay(sp), sp.plan.length - 1)];
+      p.split = { id: sp.id, label: sp.label, day: day.name };
+    }
     if (!p.items.length) return toast('Mit dieser Auswahl gibt es keine passende Übung. Weniger schonen oder andere Körperteile wählen.');
     await savePlan(p);
     setView('plan');
@@ -127,8 +145,61 @@ export default function Training() {
             {choice.style === 'classic' ? 'Sätze und Wiederholungen.' : 'Stationen mit Zeit und Pause, inklusive Boxübungen ohne Gerät.'}
           </p>
 
-          <h2>Körperteile</h2>
-          <Chips options={PARTS} selected={choice.parts} onToggle={togglePart} />
+          {choice.style === 'classic' && (
+            <>
+              <h2>Programm</h2>
+              <div className="chips">
+                <button className={'chip' + (!activeSplit(choice) ? ' on' : '')} onClick={() => set({ split: undefined, splitDay: undefined })}>
+                  Frei wählen
+                </button>
+                {splitsFor(choice.place).map((x) => (
+                  <button key={x.id} className={'chip' + (choice.split === x.id ? ' on' : '')} onClick={() => set({ split: x.id, splitDay: undefined })}>
+                    {x.label}
+                  </button>
+                ))}
+              </div>
+              {(() => {
+                const sp = activeSplit(choice);
+                if (!sp) return null;
+                const sel = Math.min(choice.splitDay ?? suggestedDay(sp), sp.plan.length - 1);
+                const sug = suggestedDay(sp);
+                return (
+                  <div className="card" style={{ marginTop: 12 }}>
+                    <p style={{ margin: '0 0 4px' }}>
+                      <b>{sp.label}</b> <span className="muted small">· {sp.days} pro Woche</span>
+                    </p>
+                    <p className="muted small" style={{ margin: '0 0 12px' }}>
+                      {sp.info}
+                      {choice.place === 'home' && sp.id === 'ppl' ? ' Ohne Klimmzugstange ist das Rückentraining zuhause begrenzt.' : ''}
+                    </p>
+                    {sp.plan.length > 1 ? (
+                      <>
+                        <div className="chips">
+                          {sp.plan.map((d, i) => (
+                            <button key={d.name} className={'chip' + (sel === i ? ' on' : '')} onClick={() => set({ splitDay: i })}>
+                              {d.name}
+                            </button>
+                          ))}
+                        </div>
+                        <p className="muted small" style={{ margin: '10px 0 0' }}>
+                          Heute dran: <b>{sp.plan[sug].name}</b> (nach deinem letzten Training). Trainiert wird: {sp.plan[sel].parts.map(partLabel).join(', ')}.
+                        </p>
+                      </>
+                    ) : (
+                      <p className="muted small" style={{ margin: 0 }}>Trainiert wird der ganze Körper.</p>
+                    )}
+                  </div>
+                );
+              })()}
+            </>
+          )}
+
+          {!activeSplit(choice) && (
+            <>
+              <h2>Körperteile</h2>
+              <Chips options={PARTS} selected={choice.parts} onToggle={togglePart} />
+            </>
+          )}
 
           <h2>Dauer</h2>
           <Seg
@@ -175,8 +246,8 @@ export default function Training() {
           <div className="chips" style={{ marginBottom: 12 }}>
             {[
               plan.place === 'gym' ? 'Gym' : 'Zuhause',
-              plan.style === 'classic' ? 'Klassisch' : `Zirkel · ${plan.rounds} Runden`,
-              ...plan.parts.map(partLabel),
+              plan.style === 'classic' ? (plan.split ? `${plan.split.label}: ${plan.split.day}` : 'Klassisch') : `Zirkel · ${plan.rounds} Runden`,
+              ...(plan.split && plan.split.day === 'Ganzkörper' ? [] : plan.parts.map(partLabel)),
               `${plan.duration} Min.`
             ].map((t) => (
               <span className="tag" key={t} style={{ fontSize: 13, padding: '5px 12px' }}>

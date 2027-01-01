@@ -32,6 +32,7 @@ export interface PlanInput {
   spare: Joint[];
   trainGoal: TrainGoal;
   level: Level;
+  strict?: boolean; // nur Übungen für die gewählten Körperteile (Programm-Tage)
 }
 
 // Reihenfolge: große Muskelgruppen zuerst
@@ -181,7 +182,7 @@ function classic(plan: Plan, inp: PlanInput, pool: Exercise[], targets: BodyPart
   let used = 0;
   const maxPerPart = targets.length === 1 ? 5 : targets.length === 2 ? 4 : 3;
   // Pro Muskel höchstens ca. 12 harte Sätze pro Einheit: bei 2 Einheiten pro Woche sind das 12–20+ Sätze pro Woche
-  const CAP = 12;
+  const CAP = targets.length === 1 ? 16 : 12;
   const partSets = new Map<BodyPart, number>();
   const add = (e: Exercise, it: PlanItem) => {
     picked.push({ e, it });
@@ -206,7 +207,7 @@ function classic(plan: Plan, inp: PlanInput, pool: Exercise[], targets: BodyPart
   const goal = budget * 0.85;
   const have = new Set(picked.map((x) => x.e.id));
   const helpers = pool
-    .filter((e) => !have.has(e.id) && !e.boxing && e.secondary.some((p) => targets.includes(p)))
+    .filter((e) => !inp.strict && !have.has(e.id) && !e.boxing && e.secondary.some((p) => targets.includes(p)))
     .map((e) => ({ e, r: rank(e, inp) }))
     .sort((a, b) => a.r - b.r);
   for (const { e } of helpers) {
