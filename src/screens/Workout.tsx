@@ -6,6 +6,9 @@ import { IconBack, IconCheck, IconSkip, IconPlus } from '../components/Icons';
 import type { SetLog, Workout } from '../types';
 import ExerciseDemo from '../components/ExerciseDemo';
 import Thumb from '../components/Thumb';
+import FavButton from '../components/FavButton';
+import { suggestLoad } from '../lib/progress';
+import { finished, setSoundOn, soundOn, tick, unlockAudio } from '../lib/sound';
 
 interface Timer {
   endsAt: number;
@@ -22,6 +25,7 @@ export default function WorkoutScreen({ id, onClose }: { id: number; onClose: ()
   const [now, setNow] = useState(Date.now());
   const [howto, setHowto] = useState<string | null>(null);
   const wRef = useRef<Workout | null>(null);
+  const [sound, setSound] = useState(soundOn());
 
   useEffect(() => {
     (async () => {
@@ -81,15 +85,23 @@ export default function WorkoutScreen({ id, onClose }: { id: number; onClose: ()
   useEffect(() => {
     if (timer && now >= timer.endsAt) {
       navigator.vibrate?.(timer.kind === 'rest' ? [300, 150, 300] : [600]);
+      if (soundOn()) finished();
       setTimer(null);
     }
   }, [now, timer]);
+
+  // Die letzten 3 Sekunden mit leisem Ticken
+  useEffect(() => {
+    if (timer && left > 0 && left <= 3 && soundOn()) tick();
+  }, [left, timer]);
 
   if (!w) return <div className="layer" />;
   const plan = w.plan;
   const gym = plan.place === 'gym';
   const circuit = plan.style === 'circuit';
+  const tipOf = (i: number) => (gym ? suggestLoad(byId.get(plan.items[i].exerciseId), plan.items[i], last[plan.items[i].exerciseId]?.sets) : null);
   const startTimer = (seconds: number, label: string, kind: Timer['kind']) => {
+    unlockAudio();
     setNow(Date.now());
     setTimer({ endsAt: Date.now() + seconds * 1000, total: seconds, label, kind });
   };
@@ -113,7 +125,7 @@ export default function WorkoutScreen({ id, onClose }: { id: number; onClose: ()
     update(i, s, {
       done,
       // leere Felder beim Abhaken mit dem letzten Wert füllen
-      weight: done && gym ? cur.weight ?? prevSet?.weight ?? lastSet?.weight : cur.weight,
+      weight: done && gym ? cur.weight ?? prevSet?.weight ?? tipOf(i)?.weight ?? lastSet?.weight : cur.weight,
       reps: done && !plan.items[i].seconds ? cur.reps ?? prevSet?.reps ?? lastSet?.reps : cur.reps
     });
     if (!done) return;
@@ -151,7 +163,7 @@ export default function WorkoutScreen({ id, onClose }: { id: number; onClose: ()
         ) : (
           <>
             {gym && (
-              <NumInput label="Gewicht in kg" suffix="kg" value={log.weight} placeholder={prev?.weight} onChange={(v) => update(i, s, { weight: v })} />
+              <NumInput label="Gewicht in kg" suffix="kg" value={log.weight} placeholder={tipOf(i)?.weight ?? prev?.weight} onChange={(v) => update(i, s, { weight: v })} />
             )}
             <NumInput label="Wiederholungen" suffix="Wdh." value={log.reps} placeholder={prev?.reps} onChange={(v) => update(i, s, { reps: v })} />
           </>
@@ -188,6 +200,7 @@ export default function WorkoutScreen({ id, onClose }: { id: number; onClose: ()
             {e && partLabel(e.target)} · {circuit ? `${it.seconds} s` : `${it.sets} × ${it.seconds ? it.seconds + ' s' : it.reps}`} · {it.rest} s Pause
           </div>
           {!it.seconds && lastText(it.exerciseId) && <div className="small" style={{ color: 'var(--accent)' }}>{lastText(it.exerciseId)}</div>}
+          {tipOf(i) && <div className="small" style={{ fontWeight: 600 }}>{tipOf(i)!.text}</div>}
         </div>
         <button aria-label="Ausführung ansehen" onClick={() => setHowto(it.exerciseId)}>
           <Thumb id={it.exerciseId} />
@@ -205,6 +218,18 @@ export default function WorkoutScreen({ id, onClose }: { id: number; onClose: ()
               <IconBack />
             </button>
             <h1 style={{ fontSize: 20 }}>Training</h1>
+            <button
+              className="btn sm"
+              aria-pressed={sound}
+              onClick={() => {
+                const on = !sound;
+                setSound(on);
+                setSoundOn(on);
+                if (on) unlockAudio();
+              }}
+            >
+              Ton {sound ? 'an' : 'aus'}
+            </button>
             <span className="muted small">
               {doneCount}/{total} Sätze
             </span>
@@ -283,6 +308,7 @@ export default function WorkoutScreen({ id, onClose }: { id: number; onClose: ()
         <Sheet title={byId.get(howto)?.name} onClose={() => setHowto(null)}>
           <ExerciseDemo id={howto} />
           <p className="muted small">Gerät: {byId.get(howto)?.equipment}</p>
+          <FavButton id={howto} />
         </Sheet>
       )}
     </div>

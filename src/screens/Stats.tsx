@@ -3,7 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db';
 import { useSettings } from '../lib/useSettings';
 import { addDays, isoDate } from '../lib/date';
-import { fmt } from '../lib/calc';
+import { applyWeight, fmt, planOf } from '../lib/calc';
 import { buildDays, fmtDuration, STATUS_LABEL, WEEKDAYS, weekStart, type Day, type DayStatus } from '../lib/stats';
 import { Bar, Seg, Sheet, useToast } from '../components/UI';
 import { IconLeft, IconRight } from '../components/Icons';
@@ -38,7 +38,7 @@ const Check = () => (
 );
 
 export default function Stats() {
-  const [s] = useSettings();
+  const [s, saveS] = useSettings();
   const toast = useToast();
   const [mode, setMode] = useState<Mode>('week');
   const [offset, setOffset] = useState(0);
@@ -51,6 +51,7 @@ export default function Stats() {
   const workouts = useLiveQuery(() => db.workouts.where('date').between(r.from, r.to, true, true).toArray(), [r.from, r.to]);
   const weights = useLiveQuery(() => db.weights.where('date').between(r.from, r.to, true, true).sortBy('date'), [r.from, r.to]);
   const lastWeight = useLiveQuery(() => db.weights.orderBy('date').last(), []);
+  const recent = useLiveQuery(() => db.weights.where('date').aboveOrEqual(addDays(isoDate(), -28)).sortBy('date'), []);
 
   const goal = s?.goals.kcal ?? 0;
   const days = useMemo(() => buildDays(entries ?? [], r.from, r.to, goal, today), [entries, r.from, r.to, goal, today]);
@@ -71,10 +72,30 @@ export default function Stats() {
   const saveWeight = async () => {
     const v = parseFloat(kg.replace(',', '.'));
     if (!(v > 20 && v < 400)) return toast('Bitte ein gültiges Gewicht eintragen');
-    await db.weights.put({ date: today, kg: Math.round(v * 10) / 10 });
+    const kgR = Math.round(v * 10) / 10;
+    await db.weights.put({ date: today, kg: kgR });
+    const { next, reached } = applyWeight(s, kgR);
+    await saveS(next);
     setWeightOpen(false);
-    toast('Gewicht gespeichert');
+    toast(reached ? 'Zielgewicht erreicht! Die Kalorien sind jetzt auf Halten gestellt.' : 'Gewicht gespeichert, Kalorienziel aktualisiert');
   };
+
+  // Vergleich: tatsächliche Gewichtsveränderung der letzten 4 Wochen mit dem Plan
+  const paceHint = (() => {
+    const rw = recent ?? [];
+    if (s.profile.goal === 'keep' || rw.length < 2) return null;
+    const days = (new Date(rw[rw.length - 1].date).getTime() - new Date(rw[0].date).getTime()) / 86400000;
+    if (days < 10) return null;
+    const actual = ((rw[rw.length - 1].kg - rw[0].kg) / days) * 7;
+    const plan = planOf(s.profile).pace * (s.profile.goal === 'lose' ? -1 : 1);
+    const diff = actual - plan;
+    const a = `${actual > 0 ? '+' : actual < 0 ? '−' : '±'}${fmt(Math.abs(actual), 2)} kg pro Woche`;
+    if (Math.abs(diff) <= 0.15) return `Im Plan: ${a}.`;
+    const slow = s.profile.goal === 'lose' ? diff > 0 : diff < 0;
+    return slow
+      ? `Langsamer als geplant (${a}). Prüfe, ob du alles einträgst, oder wähle in „Ziele“ ein schnelleres Tempo.`
+      : `Schneller als geplant (${a}). Iss etwas mehr oder wähle in „Ziele“ ein langsameres Tempo.`;
+  })();
 
   const weightRow = (
     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, paddingTop: 12, borderTop: '1px solid var(--line)' }}>
@@ -85,6 +106,12 @@ export default function Stats() {
             ? `${fmt(wList[wList.length - 1].kg, 1)} kg${wDelta != null ? ` · ${wDelta > 0 ? '+' : wDelta < 0 ? '−' : '±'}${fmt(Math.abs(wDelta), 1)} kg` : ''}`
             : 'Noch nichts eingetragen'}
         </div>
+        {s.profile.goal !== 'keep' && s.profile.targetWeight != null && (
+          <div className="muted small">
+            Ziel {fmt(s.profile.targetWeight, 1)} kg · noch {fmt(Math.abs(s.profile.weight - s.profile.targetWeight), 1)} kg
+          </div>
+        )}
+        {paceHint && <div className="small" style={{ marginTop: 4, maxWidth: 260 }}>{paceHint}</div>}
       </div>
       <button className="btn sm" onClick={() => (setKg(String(lastWeight?.kg ?? s.profile.weight).replace('.', ',')), setWeightOpen(true))}>
         Eintragen

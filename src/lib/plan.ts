@@ -32,6 +32,7 @@ export interface PlanInput {
   spare: Joint[];
   trainGoal: TrainGoal;
   level: Level;
+  favs?: string[]; // Lieblingsübungen, kommen bevorzugt vor
   strict?: boolean; // nur Übungen für die gewählten Körperteile (Programm-Tage)
 }
 
@@ -64,6 +65,7 @@ function levelOk(e: Exercise, level: Level) {
 /** Zufällige Gewichtung: niedriger Wert = bevorzugt */
 function rank(e: Exercise, inp: PlanInput) {
   let r = Math.random();
+  if (inp.favs?.includes(e.id)) r -= 3;
   if (inp.place === 'gym' && e.equipment === 'Körpergewicht' && e.target !== 'abs') r += 2;
   if (e.compound) r -= 0.45;
   if (inp.level === 'advanced' && e.difficulty >= 2) r -= 0.25;

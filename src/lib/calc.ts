@@ -94,6 +94,24 @@ export function autoGoals(p: Profile, water: number): DailyGoals {
   return { kcal, protein, carbs, fat, sugar: 50, fiber: 30, salt: 6, water };
 }
 
+/** Neues Körpergewicht übernehmen und Tagesziele neu berechnen */
+export function applyWeight(s: Settings, kg: number): { next: Settings; reached: boolean } {
+  const profile: Profile = { ...s.profile, weight: kg };
+  let reached = false;
+  if (profile.goal !== 'keep' && profile.targetWeight != null) {
+    const t = profile.targetWeight;
+    if ((profile.goal === 'lose' && kg <= t + 0.4) || (profile.goal === 'gain' && kg >= t - 0.4)) {
+      profile.goal = 'keep';
+      profile.pace = undefined;
+      profile.targetWeight = kg;
+      reached = true;
+    }
+  }
+  const next: Settings = { ...s, profile };
+  if (s.mode === 'auto') next.goals = autoGoals(profile, s.goals.water);
+  return { next, reached };
+}
+
 export function defaultSettings(): Settings {
   const profile: Profile = { weight: 80, height: 178, age: 30, sex: 'm', activity: 1.55, goal: 'keep' };
   return {

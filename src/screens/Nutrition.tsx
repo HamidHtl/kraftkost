@@ -3,13 +3,14 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db';
 import { useSettings } from '../lib/useSettings';
 import { addDays, dayLabel, isoDate, longDate } from '../lib/date';
-import { amountLabel, fmt, nutrientsOf, sum } from '../lib/calc';
+import { amountLabel, factor, fmt, nutrientsOf, sum } from '../lib/calc';
+import { invalidateFoods } from '../lib/foods';
 import Ring from '../components/Ring';
 import { Bar, Sheet, useToast } from '../components/UI';
 import { IconDrop, IconLeft, IconMinus, IconPlus, IconRight } from '../components/Icons';
 import AmountSheet from '../components/AmountSheet';
 import AddFood from './AddFood';
-import { MEALS, type Entry, type Meal } from '../types';
+import { MEALS, type Entry, type Food, type Meal } from '../types';
 
 export default function Nutrition() {
   const [date, setDate] = useState(isoDate());
@@ -18,6 +19,7 @@ export default function Nutrition() {
   const [adding, setAdding] = useState<Meal | null>(null);
   const [openMeal, setOpenMeal] = useState<Meal | null>(null);
   const [editing, setEditing] = useState<Entry | null>(null);
+  const [mealName, setMealName] = useState<string | null>(null);
 
   const entries = useLiveQuery(() => db.entries.where('date').equals(date).sortBy('createdAt'), [date]) ?? [];
   const water = useLiveQuery(() => db.water.get(date), [date]);
@@ -34,6 +36,39 @@ export default function Nutrition() {
     await db.entries.delete(e.id!);
     setEditing(null);
     toast(`${e.food.name} gelöscht`);
+  };
+
+  /** Die Einträge einer Mahlzeit als ein eigenes Lebensmittel („1 Portion“) speichern */
+  const saveAsMeal = async () => {
+    const list = entries.filter((e) => e.meal === openMeal);
+    const name = mealName?.trim();
+    if (!name || !list.length) return;
+    const n = sum(list);
+    const satFat = list.reduce((a, e) => a + (e.food.satFat ?? 0) * factor(e.food, e.amount, e.unit), 0);
+    const food: Food = {
+      id: 'custom-' + Date.now().toString(36),
+      name,
+      category: 'Meine Mahlzeiten',
+      ref: 'Portion',
+      portionLabel: '1 Portion',
+      kcal: Math.round(n.kcal),
+      protein: Math.round(n.protein * 10) / 10,
+      carbs: Math.round(n.carbs * 10) / 10,
+      sugar: Math.round(n.sugar * 10) / 10,
+      fat: Math.round(n.fat * 10) / 10,
+      satFat: Math.round(satFat * 10) / 10,
+      fiber: Math.round(n.fiber * 10) / 10,
+      salt: Math.round(n.salt * 100) / 100,
+      source: 'Eigene Mahlzeit',
+      fetched: isoDate(),
+      approx: list.some((e) => e.food.approx),
+      custom: 1,
+      note: 'Enthält: ' + list.map((e) => `${e.food.name} (${amountLabel(e.food, e.amount, e.unit)})`).join(', ')
+    };
+    await db.foods.put(food);
+    invalidateFoods();
+    setMealName(null);
+    toast(`„${name}“ gespeichert. Du findest es in der Suche.`);
   };
 
   return (
@@ -182,6 +217,11 @@ export default function Nutrition() {
             {!entries.some((e) => e.meal === openMeal) && <div className="empty">Keine Einträge</div>}
           </div>
           <p className="muted small center">Eintrag antippen zum Ändern oder Löschen</p>
+          {entries.some((e) => e.meal === openMeal) && (
+            <button className="btn block" style={{ marginBottom: 10 }} onClick={() => setMealName(MEALS.find((m) => m.id === openMeal)!.label)}>
+              Als Mahlzeit speichern
+            </button>
+          )}
           <button
             className="btn primary block"
             onClick={() => {
@@ -191,6 +231,18 @@ export default function Nutrition() {
             }}
           >
             <IconPlus size={20} /> Hinzufügen
+          </button>
+        </Sheet>
+      )}
+
+      {mealName != null && (
+        <Sheet title="Als Mahlzeit speichern" onClose={() => setMealName(null)}>
+          <input className="input" value={mealName} onChange={(e) => setMealName(e.target.value)} aria-label="Name der Mahlzeit" placeholder="Name, z. B. Mein Frühstück" />
+          <p className="muted small">
+            Alle Einträge dieser Mahlzeit werden zu einem Lebensmittel („1 Portion“) mit den Summenwerten. Du findest es danach in der Suche. Tipp: Für ein Rezept trägst du die Zutaten einmal ein und speicherst sie hier.
+          </p>
+          <button className="btn primary block" onClick={saveAsMeal} disabled={!mealName.trim()}>
+            Speichern
           </button>
         </Sheet>
       )}

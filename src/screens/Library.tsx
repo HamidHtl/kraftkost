@@ -4,6 +4,7 @@ import { Sheet, useBackClose } from '../components/UI';
 import { IconBack, IconSearch } from '../components/Icons';
 import ExerciseDemo from '../components/ExerciseDemo';
 import Thumb from '../components/Thumb';
+import FavButton from '../components/FavButton';
 import type { BodyPart } from '../types';
 
 const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -84,6 +85,7 @@ export default function Library({ onClose }: { onClose: () => void }) {
       {cur && (
         <Sheet title={cur.name} onClose={() => setOpen(null)}>
           <ExerciseDemo id={cur.id} />
+          <FavButton id={cur.id} />
         </Sheet>
       )}
     </div>

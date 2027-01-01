@@ -10,6 +10,7 @@ import WorkoutScreen from './Workout';
 import ExerciseDemo from '../components/ExerciseDemo';
 import Thumb from '../components/Thumb';
 import Library from './Library';
+import FavButton from '../components/FavButton';
 import { nextDay, splitsFor } from '../lib/splits';
 import type { BodyPart, Joint, Plan, Place, Style, Workout } from '../types';
 
@@ -22,17 +23,24 @@ interface Choice {
   split?: string; // Programm-ID, leer = frei wählen
   splitDay?: number; // gewählter Tag im Programm
 }
+interface SavedPlan {
+  id: number;
+  name: string;
+  plan: Plan;
+}
 const DEFAULT_CHOICE: Choice = { place: 'gym', style: 'classic', parts: ['full'], duration: 45, spare: [] };
 
 export default function Training() {
   const [settings] = useSettings();
   const toast = useToast();
   const stored = useLiveQuery(async () => {
-    const [c, p] = await db.kv.bulkGet(['trainChoice', 'plan']);
+    const [c, p, f, sv] = await db.kv.bulkGet(['trainChoice', 'plan', 'favEx', 'savedPlans']);
     const open = await db.workouts.orderBy('startedAt').reverse().filter((w) => !w.finishedAt).first();
     return {
       choice: (c?.value as Choice) ?? DEFAULT_CHOICE,
       plan: (p?.value as { date: string; plan: Plan } | undefined) ?? null,
+      favs: (f?.value as string[] | undefined) ?? [],
+      saved: (sv?.value as SavedPlan[] | undefined) ?? [],
       open: open ?? null
     };
   }, []);
@@ -44,6 +52,7 @@ export default function Training() {
   const [showHistory, setShowHistory] = useState(false);
   const [showLib, setShowLib] = useState(false);
   const [detail, setDetail] = useState<Workout | null>(null);
+  const [saveName, setSaveName] = useState<string | null>(null);
 
   const choiceRef = useRef<Choice | null>(null);
   const [, setVersion] = useState(0);
@@ -70,7 +79,7 @@ export default function Training() {
     const c = choiceRef.current!;
     const sp = activeSplit(c);
     const day = sp ? sp.plan[Math.min(c.splitDay ?? suggestedDay(sp), sp.plan.length - 1)] : undefined;
-    return { ...c, parts: day ? day.parts : c.parts, strict: !!day, trainGoal: settings.trainGoal, level: settings.level };
+    return { ...c, parts: day ? day.parts : c.parts, strict: !!day, favs: stored.favs, trainGoal: settings.trainGoal, level: settings.level };
   };
 
   const create = async () => {
@@ -112,6 +121,21 @@ export default function Training() {
     setSwap(null);
   };
 
+  const storeSaved = async (list: SavedPlan[]) => db.kv.put({ key: 'savedPlans', value: list });
+  const doSavePlan = async () => {
+    if (!plan || !saveName?.trim()) return;
+    await storeSaved([{ id: Date.now(), name: saveName.trim(), plan }, ...stored.saved]);
+    setSaveName(null);
+    toast('Plan gespeichert');
+  };
+  const useSaved = async (sp: SavedPlan) => {
+    await savePlan({ ...sp.plan, createdAt: Date.now() });
+    setView('plan');
+    window.scrollTo(0, 0);
+  };
+  const defaultPlanName = () =>
+    plan ? (plan.split ? `${plan.split.label}: ${plan.split.day}` : plan.style === 'circuit' ? 'Zirkel' : plan.parts.map(partLabel).join(', ')) : '';
+
   const openBanner = open && (
     <button className="btn primary block" style={{ marginBottom: 12 }} onClick={() => setWorkoutId(open.id!)}>
       <IconPlay size={18} /> Laufendes Training fortsetzen
@@ -133,6 +157,34 @@ export default function Training() {
             <button className="btn block" style={{ marginBottom: 8 }} onClick={() => setView('plan')}>
               Heutigen Plan ansehen
             </button>
+          )}
+
+          {stored.saved.length > 0 && (
+            <>
+              <h2 style={{ marginTop: 8 }}>Meine Pläne</h2>
+              <div className="card tight">
+                {stored.saved.map((sp) => (
+                  <div className="list-row" key={sp.id} style={{ paddingRight: 8 }}>
+                    <button className="grow" style={{ textAlign: 'left', minHeight: 44 }} onClick={() => useSaved(sp)}>
+                      <div className="title">{sp.name}</div>
+                      <div className="meta">
+                        {sp.plan.place === 'gym' ? 'Gym' : 'Zuhause'} · {sp.plan.items.length} Übungen · {sp.plan.duration} Min.
+                      </div>
+                    </button>
+                    <button
+                      className="icon-btn filled"
+                      aria-label={`${sp.name} löschen`}
+                      onClick={async () => {
+                        await storeSaved(stored.saved.filter((x) => x.id !== sp.id));
+                        toast('Plan gelöscht');
+                      }}
+                    >
+                      <IconTrash size={20} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </>
           )}
 
           <h2 style={{ marginTop: 8 }}>Wo</h2>
@@ -331,6 +383,9 @@ export default function Training() {
               </ul>
             </div>
           )}
+          <button className="btn block" style={{ marginTop: 12 }} onClick={() => setSaveName(defaultPlanName())}>
+            Plan speichern und später wiederverwenden
+          </button>
           {plan.style === 'circuit' && (
             <p className="muted small center">
               {plan.rounds} Runden, {plan.roundRest} s Pause zwischen den Runden.
@@ -371,6 +426,17 @@ export default function Training() {
       {info && (
         <Sheet title={byId.get(info)?.name} onClose={() => setInfo(null)}>
           <ExerciseDemo id={info} />
+          <FavButton id={info} />
+        </Sheet>
+      )}
+
+      {saveName != null && (
+        <Sheet title="Plan speichern" onClose={() => setSaveName(null)}>
+          <input className="input" value={saveName} onChange={(e) => setSaveName(e.target.value)} aria-label="Name des Plans" placeholder="Name, z. B. Push-Tag" />
+          <p className="muted small">Der Plan erscheint dann unter „Meine Pläne“ und kann jederzeit wieder gestartet werden.</p>
+          <button className="btn primary block" onClick={doSavePlan} disabled={!saveName.trim()}>
+            Speichern
+          </button>
         </Sheet>
       )}
 
