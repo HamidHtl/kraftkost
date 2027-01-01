@@ -26,6 +26,7 @@ export interface Food {
   approx: boolean; // unsicher -> in der App "ca."
   barcode?: string;
   custom?: 1; // selbst angelegt (1 statt true, damit IndexedDB es indizieren kann)
+  cached?: 1; // aus Open Food Facts geholt (Suche/Scan) und lokal zwischengespeichert
   aliases?: string[]; // Suchbegriffe
   fav?: 1; // häufiges Lebensmittel -> in der Suche weiter oben
   note?: string; // Herleitung (z. B. Rezept, BLS-Bezeichnung)

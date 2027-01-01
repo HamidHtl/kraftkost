@@ -91,7 +91,7 @@ async function load() {
   const data = { foods: file.foods.map((c) => expand(c, file.sources)) };
   await db.transaction('rw', db.foods, db.kv, async () => {
     const ids = new Set(data.foods.map((f) => f.id));
-    const old = await db.foods.filter((f) => !f.custom && !ids.has(f.id)).primaryKeys();
+    const old = await db.foods.filter((f) => !f.custom && !f.cached && !ids.has(f.id)).primaryKeys();
     await db.foods.bulkDelete(old);
     await db.foods.bulkPut(data.foods);
     await db.kv.put({ key: 'foodDbVersion', value: file.version });

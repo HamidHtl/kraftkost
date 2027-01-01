@@ -1,7 +1,8 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState, lazy, Suspense } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db';
-import { getIndex, onFoodsChanged, search, ensureFoodDb } from '../lib/foods';
+import { getIndex, onFoodsChanged, search, ensureFoodDb, invalidateFoods } from '../lib/foods';
+import { lookupBarcode, searchOnline } from '../lib/online';
 import { defaultAmount, fmt, listKcal, refLabel } from '../lib/calc';
 import { useBackClose, useToast } from '../components/UI';
 import { IconBack, IconBarcode, IconClose, IconPlus, IconSearch, IconStar, IconClock, IconEdit } from '../components/Icons';
@@ -30,6 +31,12 @@ export default function AddFood({ date, meal, onClose }: { date: string; meal: M
   const [picked, setPicked] = useState<Food | null>(null);
   const [custom, setCustom] = useState<Partial<Food> | null>(null);
   const [scan, setScan] = useState(false);
+  const [online, setOnline] = useState<{ q: string; foods: Food[]; loading: boolean; failed: boolean }>({
+    q: '',
+    foods: [],
+    loading: false,
+    failed: false
+  });
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -76,6 +83,47 @@ export default function AddFood({ date, meal, onClose }: { date: string; meal: M
     return search(idx, dq, { store: filter, boost, limit: 80 });
   }, [idx, dq, filter, boost]);
 
+  // Europaweite Suche (Open Food Facts), sobald man mindestens 3 Zeichen tippt
+  useEffect(() => {
+    const term = dq.trim();
+    if (filter !== 'all' || term.length < 3 || !navigator.onLine) {
+      setOnline({ q: '', foods: [], loading: false, failed: false });
+      return;
+    }
+    const ctrl = new AbortController();
+    setOnline((o) => ({ ...o, q: term, loading: true, failed: false }));
+    const timer = window.setTimeout(async () => {
+      try {
+        const foods = /^\d{8,14}$/.test(term)
+          ? [await lookupBarcode(term, ctrl.signal)].filter(Boolean) as Food[]
+          : await searchOnline(term, ctrl.signal);
+        setOnline({ q: term, foods, loading: false, failed: false });
+      } catch {
+        if (!ctrl.signal.aborted) setOnline({ q: term, foods: [], loading: false, failed: true });
+      }
+    }, 450);
+    return () => {
+      window.clearTimeout(timer);
+      ctrl.abort();
+    };
+  }, [dq, filter]);
+
+  // Online gefundene Produkte beim Auswählen lokal speichern (dann auch offline auffindbar)
+  const pick = async (f: Food) => {
+    if (f.cached) {
+      await db.foods.put(f);
+      invalidateFoods();
+    }
+    setPicked(f);
+  };
+
+  const onlineFoods = useMemo(() => {
+    if (online.q !== dq.trim()) return [];
+    const have = new Set(results.map((f) => f.id));
+    const codes = new Set(results.map((f) => f.barcode).filter(Boolean));
+    return online.foods.filter((f) => !have.has(f.id) && !(f.barcode && codes.has(f.barcode)));
+  }, [online, results, dq]);
+
   const add = async (food: Food, amount: number, unit: AmountUnit, m: Meal) => {
     await db.entries.add({ date, meal: m, foodId: food.id, food, amount, unit, createdAt: Date.now() });
     setPicked(null);
@@ -94,11 +142,9 @@ export default function AddFood({ date, meal, onClose }: { date: string; meal: M
               <IconBack />
             </button>
             <h1 style={{ fontSize: 20 }}>{mealLabel} hinzufügen</h1>
-            {'BarcodeDetector' in window && (
-              <button className="icon-btn filled" onClick={() => setScan(true)} aria-label="Barcode scannen">
-                <IconBarcode size={20} />
-              </button>
-            )}
+            <button className="icon-btn filled" onClick={() => setScan(true)} aria-label="Barcode scannen">
+              <IconBarcode size={20} />
+            </button>
           </div>
           <div style={{ position: 'relative' }}>
             <span style={{ position: 'absolute', left: 14, top: 15, color: 'var(--muted)' }}>
@@ -108,7 +154,7 @@ export default function AddFood({ date, meal, onClose }: { date: string; meal: M
               ref={inputRef}
               className="input"
               style={{ paddingLeft: 46, paddingRight: 46, borderRadius: 999 }}
-              placeholder="Suchen, z. B. Semmel, Big Mac, Skyr"
+              placeholder="Suchen, z. B. Semmel, Red Bull, Skyr"
               value={q}
               onChange={(e) => setQ(e.target.value)}
               autoFocus
@@ -159,11 +205,33 @@ export default function AddFood({ date, meal, onClose }: { date: string; meal: M
 
         {!showHome && idx && (
           <>
-            {results.length ? (
+            {results.length > 0 && (
               <div style={{ marginTop: 8 }}>
-                <FoodList foods={results} onPick={setPicked} onQuick={(f) => setPicked(f)} />
+                <FoodList foods={results} onPick={pick} onQuick={pick} />
               </div>
-            ) : (
+            )}
+            {filter === 'all' && dq.trim().length >= 3 && (
+              <>
+                {onlineFoods.length > 0 && (
+                  <>
+                    <h2 style={{ marginTop: 16 }}>Weitere Produkte aus Europa</h2>
+                    <FoodList foods={onlineFoods} onPick={pick} onQuick={pick} />
+                  </>
+                )}
+                {online.loading && <div className="empty">Suche in ganz Europa …</div>}
+                {!online.loading && online.failed && (
+                  <div className="info" style={{ marginTop: 12 }}>
+                    Die Online-Suche antwortet gerade nicht. Versuche es gleich noch einmal.
+                  </div>
+                )}
+                {!navigator.onLine && (
+                  <div className="info" style={{ marginTop: 12 }}>
+                    Offline – es wird nur die eingebaute Liste und alles bereits Gespeicherte durchsucht.
+                  </div>
+                )}
+              </>
+            )}
+            {!results.length && !onlineFoods.length && !online.loading && (
               <div className="empty">
                 Nichts gefunden für „{dq}“.
                 <br />
